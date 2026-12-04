@@ -4,13 +4,17 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const S = () => Save.s;
 const ic = (n, sz=24, c='') => Art.icon(n, sz, c);
 const STAT_LAB = { QB:['Mobility','Accuracy','Arm'], RB:['Speed','Elusive','Power'], WR:['Speed','Hands','Strength'], TE:['Speed','Hands','Block'], DL:['Burst','Rush','Strength'], LB:['Speed','Tackling','Strength'], DB:['Speed','Coverage','Hits'], K:['Hustle','Accuracy','Leg'] };
-const KIND_LAB = { passive:'PASSIVE', pre:'PRE-SNAP', live:'IN-PLAY' };
+const KIND_LAB = { passive:'PASSIVE', pre:'PRE-SNAP', live:'IN-PLAY', special:'4TH DOWN' };
 const resSVG = (k, sz=22) => k.startsWith('gear') ? ic('gear'+(+k.slice(4)+1), sz) : ic(k, sz);
 
 const UI = (() => {
   let cur = 'town', K = 1, curChar = null, handTarget = null, walkers = [], lastTick = 0;
-  const PLOT_XY = [[195,452],[75,452],[315,452],[195,612],[75,612],[315,612],[195,772],[75,772],[315,772],[195,932],[75,932],[315,932]];
-  const WORLD_H = 1190, TOPPAD = 60;
+  const PLOT_XY = [[195,452],[75,452],[315,452],[195,612],[75,612],[315,612],[195,772],[75,772],[315,772],[195,932],[75,932],[315,932],[195,1092],[75,1092],[315,1092],[195,1252],[75,1252],[315,1252]];
+  const BASE_H = 1190, TOPPAD = 60;
+  /* a season's annex adds rows of lots to the bottom of the town */
+  const annexRows = () => Math.ceil(Save.ANNEX.reduce((a, x) => a + (S().seasons.owned[x.sid] ? x.to - x.from : 0), 0)/3);
+  const worldH = () => BASE_H + 160*annexRows();
+  const isNight = () => S().theme === 'night' && Save.owns('s2');
 
   /* ---------- helpers ---------- */
   const el = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; };
@@ -118,50 +122,56 @@ const UI = (() => {
 
   /* ---------- TOWN ---------- */
   function fitWorld(){
-    const w = $('#mapw').clientWidth || 390; K = w / 390;
+    const w = $('#mapw').clientWidth || 390; K = w / 390; const WORLD_H = worldH();
     const wd = $('#world'); wd.style.transform = `scale(${K})`; wd.style.height = WORLD_H + 'px';
     wd.parentElement.style.height = ''; wd.style.marginBottom = (WORLD_H*(K-1)) + 'px';
   }
-  function townBG(){
-    let s = `<svg class="bg" viewBox="0 0 390 ${WORLD_H}" preserveAspectRatio="none"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fcf5c"/><stop offset="1" stop-color="#4aa84a"/></linearGradient></defs>`;
+  function townBG(night){
+    const WORLD_H = worldH(), rows = annexRows(); const road = [492, 652, 812, 972]; for(let i = 0; i < rows; i++) road.push(1132 + i*160);
+    let s = `<svg class="bg" viewBox="0 0 390 ${WORLD_H}" preserveAspectRatio="none"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? '#2f7a63' : '#6fcf5c'}"/><stop offset="1" stop-color="${night ? '#1d5148' : '#4aa84a'}"/></linearGradient></defs>`;
     s += `<rect width="390" height="${WORLD_H}" fill="url(#gg)"/>`;
-    for(let y=0;y<WORLD_H;y+=60) s += `<rect y="${y}" width="390" height="30" fill="rgba(255,255,255,.045)"/>`;
+    for(let y=0;y<WORLD_H;y+=60) s += `<rect y="${y}" width="390" height="30" fill="rgba(255,255,255,${night ? .03 : .045})"/>`;
+    if(night){ s += `<rect width="390" height="320" fill="#0b1238" opacity=".55"/><circle cx="322" cy="62" r="34" fill="rgba(255,248,200,.18)"/><circle cx="322" cy="62" r="24" fill="#fff6c8" stroke="#2a1a33" stroke-width="3"/><circle cx="314" cy="56" r="5" fill="#e6dca0"/><circle cx="330" cy="70" r="3.5" fill="#e6dca0"/>`; for(let i = 0; i < 26; i++) s += `<circle cx="${(i*149 + 17) % 380}" cy="${(i*61 + 9) % 280}" r="${i % 4 === 0 ? 2.2 : 1.3}" fill="#fff" opacity="${.5 + (i % 3)*.15}"/>`; }
     s += `<g transform="translate(0,${TOPPAD})">`;
     s += `<ellipse cx="195" cy="322" rx="190" ry="40" fill="#c9bfae" stroke="#2a1a33" stroke-width="4"/><ellipse cx="195" cy="318" rx="170" ry="32" fill="#ddd2bf"/>`;
-    for(const y of [492, 652, 812, 972]){
-      s += `<rect x="-6" y="${y-20}" width="402" height="40" fill="#7d7a8c" stroke="#2a1a33" stroke-width="4"/><rect x="-6" y="${y-16}" width="402" height="4" fill="rgba(255,255,255,.18)"/><path d="M0 ${y} H390" stroke="#ffd23a" stroke-width="3" stroke-dasharray="16 12"/>`;
+    for(const y of road){
+      s += `<rect x="-6" y="${y-20}" width="402" height="40" fill="${night ? '#4b4a60' : '#7d7a8c'}" stroke="#2a1a33" stroke-width="4"/><rect x="-6" y="${y-16}" width="402" height="4" fill="rgba(255,255,255,.18)"/><path d="M0 ${y} H390" stroke="#ffd23a" stroke-width="3" stroke-dasharray="16 12"/>`;
       for(const x of [125,265]) for(let i=0;i<4;i++) s += `<rect x="${x+i*7}" y="${y-17}" width="4" height="34" fill="#f0f0f5" opacity=".85"/>`;
     }
     s += `<path d="M195 345 V470" stroke="#7d7a8c" stroke-width="30" opacity="0"/>`;
-    s += `<ellipse cx="62" cy="1086" rx="62" ry="26" fill="#6ed0ff" stroke="#2a1a33" stroke-width="4"/><ellipse cx="50" cy="1080" rx="22" ry="7" fill="rgba(255,255,255,.4)"/>`;
-    s += `<g><path d="M300 1056 Q330 1070 390 1060 V1130 H300Z" fill="#6ed0ff" stroke="#2a1a33" stroke-width="4"/></g>`;
+    const pd = WORLD_H - 104 - TOPPAD;   // the pond hugs the bottom edge
+    s += `<ellipse cx="62" cy="${pd}" rx="62" ry="26" fill="${night ? '#3a78b8' : '#6ed0ff'}" stroke="#2a1a33" stroke-width="4"/><ellipse cx="50" cy="${pd - 6}" rx="22" ry="7" fill="rgba(255,255,255,.4)"/>`;
+    s += `<g><path d="M300 ${pd - 30} Q330 ${pd - 16} 390 ${pd - 26} V${pd + 44} H300Z" fill="${night ? '#3a78b8' : '#6ed0ff'}" stroke="#2a1a33" stroke-width="4"/></g>`;
     let seed = 7; const rr = () => (seed = (seed*9301 + 49297) % 233280) / 233280;
-    for(let i=0;i<70;i++){ const x = rr()*390, y = 30 + rr()*1070; if(![492,652,812,972].some(r => Math.abs(y-r) < 28)) s += `<path d="M${x} ${y} l-3 -7 M${x} ${y} l0 -8 M${x} ${y} l3 -7" stroke="#2f8a3a" stroke-width="2" stroke-linecap="round" opacity=".55"/>`; }
+    for(let i=0;i<70;i++){ const x = rr()*390, y = 30 + rr()*1070; if(!road.some(r => Math.abs(y-r) < 28)) s += `<path d="M${x} ${y} l-3 -7 M${x} ${y} l0 -8 M${x} ${y} l3 -7" stroke="#2f8a3a" stroke-width="2" stroke-linecap="round" opacity=".55"/>`; }
     return s + '</g></svg>';
   }
   function renderTown(){
-    fitWorld(); const w = $('#world'), s = S();
-    if(!w.dataset.bg){ w.innerHTML = townBG(); w.dataset.bg = 1; w.style.setProperty('--tp', TOPPAD + 'px'); }
+    fitWorld(); const w = $('#world'), s = S(), night = isNight(), WORLD_H = worldH();
+    $('#town').classList.toggle('night', night);
+    const bgKey = (night ? 'n' : 'd') + annexRows();
+    if(w.dataset.bg !== bgKey){ w.innerHTML = townBG(night); w.dataset.bg = bgKey; w.style.setProperty('--tp', TOPPAD + 'px'); }
     $$('#world > :not(svg.bg)').forEach(n => n.remove());
     /* clouds + decor */
     const add = (h, st='') => { const d = el(h); if(st) d.style.cssText += st; w.appendChild(d); return d; };
-    for(const [x,y,sz] of [[30,14,110],[230,40,140],[330,0,90]]) add(`<img class="cloud" src="${Art.decor('cloud')}" style="left:${x}px;top:${y}px;width:${sz}px">`);
+    if(!night) for(const [x,y,sz] of [[30,14,110],[230,40,140],[330,0,90]]) add(`<img class="cloud" src="${Art.decor('cloud')}" style="left:${x}px;top:${y}px;width:${sz}px">`);
     const lvl = s.stadium.lvl;
     /* decor */
     const D = (k, x, y, wd) => add(`<img src="${Art.decor(k)}" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;transform:translate(-50%,-100%);pointer-events:none">`);
     [[14,410,50],[376,420,50],[16,578,46],[374,572,52],[14,740,50],[376,742,46],[16,900,52],[374,906,48],[22,1040,54],[360,1020,46]].forEach(([x,y,wd],i) => D(i%3===0?'tree2':'tree', x, y, wd));
     [[135,462,36],[255,468,36],[135,626,34],[255,624,34],[135,786,36],[255,790,36],[135,948,34],[255,944,34]].forEach(([x,y,wd]) => D('bush', x, y, wd));
     if(lvl >= 2) D('fountain', 195, 352, 78);
-    if(lvl >= 3) [[40,500],[350,500],[40,660],[350,660],[40,820],[350,820]].forEach(([x,y]) => D('lamp', x, y, 16));
+    if(lvl >= 3 || night) [[40,500],[350,500],[40,660],[350,660],[40,820],[350,820]].forEach(([x,y]) => { D('lamp', x, y, 16); if(night) add(`<div class="lampglow" style="left:${x}px;top:${y - 64}px"></div>`); });
     if(lvl >= 4){ D('statue', 330, 340, 44); D('statue', 60, 340, 44); }
     if(lvl >= 5) for(let i=0;i<9;i++) add(`<div class="spark" style="left:${40+i*38}px;top:${30+(i%3)*30}px;animation-delay:${i*.3}s;font-size:${14+i%3*5}px">✦</div>`);
     for(let i=0;i<22;i++) add(`<img src="${Art.decor('flower')}" style="position:absolute;left:${(i*83)%380}px;top:${360+((i*157)%700)}px;width:14px;opacity:.9;pointer-events:none">`);
     /* stadium */
     const sw = 300 + lvl*8;
-    const st = add(`<div class="stad" data-a="stadium" style="left:195px;top:304px;width:${sw}px"><img src="${Art.stadium(lvl)}"><div class="blabel" style="left:50%"><b style="font-size:12px;padding-left:6px">${ECON.stadiumNames[lvl-1]}</b><i>Lv${lvl}</i></div></div>`);
+    const st = add(`<div class="stad" data-a="stadium" style="left:195px;top:304px;width:${sw}px"><img src="${Art.stadium(lvl, night)}"><div class="blabel" style="left:50%"><b style="font-size:12px;padding-left:6px">${ECON.stadiumNames[lvl-1]}</b><i>Lv${lvl}</i></div></div>`);
     /* plots & buildings */
     const lim = ECON.plotsByLvl[lvl-1];
     PLOT_XY.forEach(([x,y], i) => {
+      if(i >= Save.BASE_PLOTS && !Save.plotOpen(i)) return;      // an annex lot only shows once its season is yours
       const cid = s.plots[i];
       if(cid){
         const c = s.chars[cid], ch = CH[cid], wd = 124 + c.rank*4;
@@ -169,15 +179,16 @@ const UI = (() => {
           <img class="bimg" src="${Art.bld(cid, c.rank)}">
           <div class="bubble hidden" data-a="bubble" data-id="${cid}"></div>
           <div class="blabel" data-a="bldinfo" data-id="${cid}"><img src="${Art.head(cid, c.skin)}"><span>${ch.bld.label}</span><i>R${c.rank}</i></div></div>`);
-      } else if(i < lim) add(`<div class="plot" data-a="plot" style="left:${x}px;top:${y}px"><img src="${Art.plot('empty')}"><div class="pl">FOR SALE</div></div>`);
+      } else if(Save.plotOpen(i)) add(`<div class="plot" data-a="plot" style="left:${x}px;top:${y}px"><img src="${Art.plot('empty')}"><div class="pl">${Save.annexOf(i) ? 'NIGHT LOT' : 'FOR SALE'}</div></div>`);
       else add(`<div class="plot" data-a="plotlock" style="left:${x}px;top:${y}px;opacity:.9"><img src="${Art.plot('locked')}"><div class="pl">STADIUM Lv${ECON.plotsByLvl.findIndex(n => i < n)+1}</div></div>`);
     });
     $$('.bld.drop').forEach(b => setTimeout(() => { const r = rect(b); confetti(r.x, r.y, 36); Snd.play('stinger', 1); toast(`<b>${CH[b.dataset.id].short}</b> opened ${CH[b.dataset.id].bld.name}!`, 'gold', 'town'); }, 600));
     for(const id in s.chars) s.chars[id]._seen = true;
     /* walkers */
+    UI3.townFX(w, add, WORLD_H);
     walkers = []; const owned = Object.keys(s.chars);
     owned.forEach((id, i) => { const ys = [494,654,814,974]; const wk = add(`<div class="walker"><img src="${Art.char(id, s.chars[id].skin)}"></div>`); walkers.push({ el:wk, x:rnd(0,390), y:ys[i%4]+rnd(-8,10), v:(rnd(10,22))*(Math.random()<.5?-1:1) }); });
-    updateBubbles();
+    updateBubbles(); UI3.townChrome();
   }
   function updateBubbles(){
     const s = S();
@@ -214,18 +225,20 @@ const UI = (() => {
   }
   function renderTeam(){
     const s = S();
-    let h = `<div class="ptitle">Your Team</div><div class="sub">${Object.keys(s.chars).length}/12 characters · Team Power <b style="color:#ffd23a">${Save.teamPower()}</b></div>`;
+    const poolN = CHARS.filter(c => Save.owns(c.season)).length;
+    let h = `<div class="ptitle">Your Team</div><div class="sub">${Object.keys(s.chars).length}/${poolN} characters · Team Power <b style="color:#ffd23a">${Save.teamPower()}</b></div>`;
     h += `<div class="field">`;
     for(const [lab, slots] of SLOT_ROWS){ if(lab) h += `<div class="fl-lab">${lab.toUpperCase()}</div>`; h += `<div class="fline">${slots.map(slotHTML).join('')}</div>`; }
     h += `<div style="text-align:center;margin-top:6px"><button class="btn sm yellow" data-a="autolineup">Auto-pick best</button></div></div>`;
     h += `<div class="ptitle" style="font-size:22px">Roster</div><div class="cgrid">`;
-    for(const ch of CHARS.slice().sort((a,b) => (s.chars[b.id]?1:0)-(s.chars[a.id]?1:0) || b.rar - a.rar)){ h += cardHTML(ch.id); }
+    for(const ch of CHARS.filter(c => Save.owns(c.season)).sort((a,b) => (s.chars[b.id]?1:0)-(s.chars[a.id]?1:0) || b.rar - a.rar)){ h += cardHTML(ch.id); }
     h += `</div>`;
+    for(const se of SEASONS) if(se.released && !Save.owns(se.id)) h += `<div class="panel dark slocked" style="--a:${se.accent};margin-top:12px;text-align:center" data-a="seasonpage" data-id="${se.id}"><b class="lil" style="font-size:17px">${se.icon} ${se.n}: ${se.cast.length} more characters</b><div class="mut">${se.cast.map(id => CH[id].short).join(' · ')}. Tap to see the season.</div></div>`;
     $('#team-p').innerHTML = h;
   }
   function cardHTML(cid, extra=''){
     const c = S().chars[cid], ch = CH[cid];
-    return `<div class="cc r${ch.rar} ${c?'':'locked'} ${extra}" data-a="char" data-id="${cid}"><span class="pos">${ch.pos}</span>${c?`<span class="lv">Lv${c.lvl}</span>`:''}${c&&c.copies?`<span class="cp">+${c.copies}</span>`:''}<div class="art"><img src="${Art.char(cid, c?c.skin:'default')}"></div><div class="nm">${c?ch.short:'???'}<br><span class="rchip rc${ch.rar}" style="height:15px;font-size:10px;margin-top:1px">${RAR[ch.rar].n}</span></div></div>`;
+    return `<div class="cc r${ch.rar} ${c?'':'locked'} ${extra}" data-a="char" data-id="${cid}"><span class="pos">${ch.pos}${ch.season !== 's1' ? ' · ' + SEASON[ch.season].icon : ''}</span>${c?`<span class="lv">${Save.isMax(cid) ? '★MAX' : 'Lv' + c.lvl}</span>`:''}${c&&c.copies?`<span class="cp">+${c.copies}</span>`:''}<div class="art"><img src="${Art.char(cid, c?c.skin:'default')}"></div><div class="nm">${c?ch.short:'???'}<br><span class="rchip rc${ch.rar}" style="height:15px;font-size:10px;margin-top:1px">${RAR[ch.rar].n}</span></div></div>`;
   }
   function pickSlot(sl){
     const s = S(), pos = SLOT_POS[sl];
@@ -243,9 +256,9 @@ const UI = (() => {
     const sc = host.closest('.sheet').scrollTop; const cid = curChar, s = S(), c = s.chars[cid], ch = CH[cid], R = RAR[ch.rar], own = !!c;
     const lvl = own ? c.lvl : 1, rank = own ? c.rank : 1, sig = own ? c.sig : 0;
     let h = `<div class="hero rbg${ch.rar}"><div class="rays"></div><img class="big" src="${Art.char(cid, own?c.skin:'default')}" style="${own?'':'filter:brightness(.25) drop-shadow(0 0 8px #fff)'}"><div class="nameb"><b>${ch.name}</b><i>${ch.title}</i></div></div>`;
-    h += `<div class="row" style="justify-content:center;gap:6px;margin-bottom:6px"><span class="rchip rc${ch.rar}">${R.n}</span><span class="tag" style="background:#3a2b60">${ch.pos} · ${POS_NAME[ch.pos]}</span>${own?`<span class="tag" style="background:#3a86e8">Lv ${lvl}</span><span class="tag" style="background:#e0781a">Rank ${rank}</span>`:''}</div>`;
+    h += `<div class="row" style="justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap"><span class="rchip rc${ch.rar}">${R.n}</span><span class="tag" style="background:#3a2b60">${ch.pos} · ${POS_NAME[ch.pos]}</span>${own?`<span class="tag" style="background:#3a86e8">Lv ${lvl}</span><span class="tag" style="background:#e0781a">Rank ${rank}</span>`:''}${ch.season !== 's1' ? `<span class="tag" style="background:${SEASON[ch.season].accent}">${SEASON[ch.season].icon} ${SEASON[ch.season].n}</span>` : ''}${own && Save.isMax(cid) ? '<span class="tag" style="background:linear-gradient(#ffd23a,#e0781a);color:#2a1a33">★ MAXED</span>' : ''}</div>`;
     h += `<div class="mut" style="text-align:center;font-style:italic;margin-bottom:8px">"${ch.quote}"</div>`;
-    if(!own){ h += `<div class="panel" style="text-align:center"><b class="lil" style="font-size:17px">Not in town yet!</b><div class="mut">Find ${ch.short} in Game Day & Prime Time packs. ${ch.rar >= 3 ? 'A true game-changer. Pulls are rare...' : ''}</div></div>`; }
+    if(!own){ h += `<div class="panel" style="text-align:center"><b class="lil" style="font-size:17px">Not in town yet!</b><div class="mut">Find ${ch.short} in Game Day & Prime Time packs${ch.season !== 's1' ? ' (and the ' + SEASON[ch.season].n + ' Premiere Pack)' : ''}. ${ch.rar >= 3 ? 'A true game-changer. Pulls are rare...' : ''}</div></div>`; }
     /* stats */
     const lab = STAT_LAB[ch.pos], keys = ['spd','skl','pwr'];
     h += `<div class="panel">${keys.map((k,i) => { const v = own ? Save.stat(cid,k) : ch.stats[k]; return `<div class="stat"><b style="width:74px">${lab[i]}</b><div class="bar ${['b','y','r'][i]}"><i style="width:${Math.min(100, v)}%"></i></div><em>${v}</em></div>`; }).join('')}</div>`;
@@ -264,6 +277,7 @@ const UI = (() => {
       if(job && job.type === 'rank') h += jobBox(job);
       else if(rank >= 5) h += `<div class="mut" style="text-align:center">Max rank. Look at that building!</div>`;
       else if(rank >= Save.maxRank()) h += `<div class="mut" style="text-align:center">Upgrade the <b>Stadium</b> to unlock Rank ${rank+1}.</div><button class="btn block yellow sm" style="margin-top:6px" data-a="stadium">Open Stadium</button>`;
+      else if(!Save.masteryOK('rank', cid)){ h += UI3.seasoning('rank', cid); }
       else { const can = lvl >= cap; h += `<button class="btn block ${can?'purple':'gray off'}" data-a="rankup">Rank Up <span class="cost">${costHTML(rc)}</span><small>${fmtT(rc.mins*60)}${can?'':` · reach Lv ${cap} first`}</small></button>`; }
       h += `</div>`;
       /* awaken / sig */
@@ -271,11 +285,13 @@ const UI = (() => {
       h += `<div class="panel"><h3>${ic('awake',20)} Awakening & Signature</h3><div class="mut">Duplicates of ${ch.short}: <b style="color:#7a35d8">${c.copies} spare copies</b></div>`;
       if(!c.awk){
         if(job && job.type === 'awaken') h += jobBox(job);
+        else if(rank >= 2 && !Save.masteryOK('awaken', cid)) h += UI3.seasoning('awaken', cid);
         else h += `<button class="btn block ${rank >= 2 && c.copies >= 1 ? 'purple' : 'gray off'}" style="margin-top:6px" data-a="awaken">Awaken: ${ch.aw.name} <span class="cost">${costHTML(ac)}</span><small>${rank < 2 ? 'Needs Rank 2 · ' : ''}${fmtT(ac.mins*60)}</small></button>`;
       } else h += `<div class="tag" style="background:#3a86e8;margin-top:6px">AWAKENED ✓</div>`;
       h += `<div class="sigdots" style="margin-top:8px">${[0,1,2,3,4].map(i => ic(i < sig ? 'star':'starOff', 22)).join('')}<span class="mut" style="margin-left:6px;align-self:center">Signature ${sig}/5 · ${ch.sig.label}: <b>${ch.sig.fmt ? ch.sig.fmt(ch.sig.vals[sig]) : ch.sig.vals[sig]}</b></span></div>`;
-      if(sig < 5){ const need = ECON.sigCopies[sig]; h += `<button class="btn block ${c.copies >= need ? 'yellow' : 'gray off'}" data-a="sig">Raise Signature <span class="cost ${c.copies>=need?'':'bad'}">${ic('star',16)}${need} cop${need>1?'ies':'y'}</span></button>`; }
+      if(sig < 5){ const need = ECON.sigCopies[sig]; if(!Save.masteryOK('sig', cid)) h += UI3.seasoning('sig', cid); else h += `<button class="btn block ${c.copies >= need ? 'yellow' : 'gray off'}" data-a="sig">Raise Signature <span class="cost ${c.copies>=need?'':'bad'}">${ic('star',16)}${need} cop${need>1?'ies':'y'}</span></button>`; }
       h += `</div>`;
+      h += UI3.masteryPanel(cid);
       /* building */
       const k = ch.bld.res;
       h += `<div class="panel"><h3>${ch.bld.name}</h3><div class="row"><img src="${Art.bld(cid, rank)}" style="width:96px"><div class="grow mut">Makes <b>${ic(k,16)} ${RES[k].n}</b><br>${Math.round(Save.rate(cid))}/hour · holds ${fmtN(Save.bcap(cid))}<br>Stored: <b>${fmtN(Save.stored(cid))}</b></div></div></div>`;
@@ -298,7 +314,7 @@ const UI = (() => {
   function openStadium(){
     const s = S(), lvl = s.stadium.lvl, cost = Save.stadiumCost(), job = s.jobs.find(j => j.type === 'stadium');
     const next = ECON.stadiumNames[lvl] ;
-    let h = `<div class="stitle">${ECON.stadiumNames[lvl-1]}</div><img src="${Art.stadium(lvl)}" style="width:100%;margin-top:-10px">`;
+    let h = `<div class="stitle">${ECON.stadiumNames[lvl-1]}</div><img src="${Art.stadium(lvl, isNight())}" style="width:100%;margin-top:-10px">`;
     h += `<div class="panel"><h3>Stadium Level ${lvl}/5</h3><div class="mut">Your stadium caps how far the town can grow.<ul style="margin:6px 0 0;padding-left:18px"><li>Max character Rank: <b>${Save.maxRank()}</b></li><li>Building plots: <b>${ECON.plotsByLvl[lvl-1]}</b></li><li>Resource storage: <b>${fmtN(Save.cap('bucks'))}</b> Bucks</li></ul></div></div>`;
     if(job) h += `<div class="panel">${jobBox(job)}</div>`;
     else if(cost){
@@ -343,7 +359,7 @@ const UI = (() => {
     const s = S(); if(s.tut !== from) return;
     s.tut = from + 1;
     if(s.tut >= 5){
-      s.tut = 9; Save.givePack('game', 1); Save.add('nuggets', 25);
+      s.tut = 9; Save.givePack('game', 1); Save.add('nuggets', 25); UI3.townChrome();
       setTimeout(() => { dialog('terry', 'You did it, Coach!', `Tutorial done! Here's <b>1 free Game Day Pack + 25 Nuggets</b>. Keep collecting, ranking up and beating rival towns. Rare characters change <i>how</i> your team plays. Pull one!`, 'LET\'S GO', () => {}); Snd.play('stinger', 2); }, 800);
     }
     Save.save(); updateHUD(); positionHand();
@@ -373,12 +389,13 @@ const UI = (() => {
       case 'autolineup': Save.autoLineup(); renderTeam(); updateHUD(); toast('Best players picked!', 'good'); Snd.play('level'); break;
       case 'startlineup': { const sl = SLOTS.find(x => SLOT_POS[x] === CH[curChar].pos && s.lineup[x] !== curChar && (!s.lineup[x] || true)); const free = SLOTS.find(x => SLOT_POS[x] === CH[curChar].pos && !s.lineup[x]); Save.setLineup(free || sl, curChar); renderChar(); updateHUD(); Snd.play('buy'); toast(`${CH[curChar].short} joins the starting lineup!`, 'good'); break; }
       case 'levelup': { if(Save.levelUp(curChar)){ Snd.play('level'); renderChar(); updateHUD(); const im = $('.hero img.big'); im.classList.remove('up'); void im.offsetWidth; im.classList.add('up'); advanceTut(4); if(cur==='team') renderTeam(); } else { Snd.play('error'); toast(costWord(Save.levelCost(curChar)), 'bad'); t.classList.add('shake'); setTimeout(() => t.classList.remove('shake'), 400); } break; }
-      case 'rankup': { const r = Save.startJob('rank', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='crew'?'All crews are busy!':r==='level'?'Reach the level cap first.':r==='cap'?'Upgrade the Stadium first.':costWord(Save.rankCost(curChar)), 'bad'); } break; }
-      case 'awaken': { const r = Save.startJob('awaken', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='rank'?'Awakening needs Rank 2.':r==='crew'?'All crews are busy!':costWord(Save.awakenCost(curChar)) || 'Not yet.', 'bad'); } break; }
+      case 'rankup': { const r = Save.startJob('rank', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='crew'?'All crews are busy!':r==='level'?'Reach the level cap first.':r==='cap'?'Upgrade the Stadium first.':r==='mastery'?'This rank needs more Veteran Days. Time cannot be bought.':costWord(Save.rankCost(curChar)), 'bad'); } break; }
+      case 'awaken': { const r = Save.startJob('awaken', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='rank'?'Awakening needs Rank 2.':r==='mastery'?'Awakening needs more Veteran Days.':r==='crew'?'All crews are busy!':costWord(Save.awakenCost(curChar)) || 'Not yet.', 'bad'); } break; }
       case 'sig': { if(Save.addSig(curChar)){ Snd.play('rank'); renderChar(); toast('Signature level up!', 'gold', 'star'); } else { Snd.play('error'); toast('Need more spare copies. Open packs!', 'bad'); } break; }
       case 'speed': { const j = s.jobs.find(x => x.id === id), cc = curChar, fromChar = !!t.closest('#cs'); if(j && Save.speedUp(j)){ Snd.play('rank'); toast('Done!', 'good'); closeAll(); if(j.type === 'stadium' && $('#modals') && !fromChar) openStadium(); else if(cc && fromChar) openChar(cc); updateHUD(); if(cur === 'town') renderTown(); } else { Snd.play('error'); toast('Need more Nuggets. Earn them free from missions!', 'bad'); } break; }
       case 'skin': { const c = s.chars[curChar]; if(c.skins.includes(id)){ Save.setSkin(curChar, id); renderChar(); } else { const pr = SKIN_PRICE[CH[curChar].rar]; if(Save.buySkin(curChar, id)){ Snd.play('buy'); toast('Skin unlocked!', 'gold', 'nuggets'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(`Needs ${pr} Nuggets.`, 'bad'); } } break; }
       case 'jobs': openJobs(); break;
+      case 'themetoggle': s.theme = isNight() ? 'day' : 'night'; Save.save(); renderTown(); toast(isNight() ? 'Night Shift town: the lights are on!' : 'Back to the sunny Heights.', 'gold', 'town'); Snd.play('tap'); break;
       default: UI2.onClick(a, id, t, e);
     }
   }
@@ -398,6 +415,7 @@ const UI = (() => {
         if(cur === 'town'){ renderTown(); const b = $(`.bld[data-id="${j.cid}"]`); if(b){ const r = rect(b); confetti(r.x, r.y - 20, 34); b.classList.add('up'); } } if(curChar) renderChar(); if(cur === 'team') renderTeam();
       }
       if(ev === 'placed' && cur === 'town') renderTown();
+      if(ev === 'settle') toast(`Last month's event: ${d} unclaimed reward${d > 1 ? 's' : ''} delivered!`, 'gold', 'star');
       if(ev === 'res') updateHUD();
     });
     window.addEventListener('resize', () => { if(cur === 'town') fitWorld(); positionHand(); });
@@ -405,5 +423,5 @@ const UI = (() => {
     (function loop(t){ const dt = Math.min(.1, (t - last)/1000); last = t; if(cur === 'town') tickWalkers(dt); requestAnimationFrame(loop); })(last);
     setInterval(tick, 1000);
   }
-  return { init, go, toast, flash, confetti, modal, closeModal, closeAll, fly, rect, costHTML, costWord, renderTown, renderTeam, renderChar, openChar, updateHUD, advanceTut, dialog, positionHand, jobBox, el, get cur(){ return cur; }, get curChar(){ return curChar; }, updateBubbles };
+  return { init, go, toast, flash, isNight, worldH, confetti, modal, closeModal, closeAll, fly, rect, costHTML, costWord, renderTown, renderTeam, renderChar, openChar, updateHUD, advanceTut, dialog, positionHand, jobBox, el, get cur(){ return cur; }, get curChar(){ return curChar; }, updateBubbles };
 })();

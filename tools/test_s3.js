@@ -1,0 +1,34 @@
+/* Proves the "Season 3 is just data" claim: the demo build adds one data file; everything else must light up on its own. */
+const { chromium, CHROME } = require('./lib');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if(!c) fails++; };
+(async () => {
+  const b = await chromium.launch({ executablePath:CHROME, headless:true }); const ctx = await b.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if(m.type() === 'error') errs.push(m.text()); });
+  await page.goto('file:///private/tmp/claude-501/s/497363299296/scratchpad/s3_demo.html?skiptitle=1'); await page.waitForTimeout(500);
+  const r = await page.evaluate(async () => { const o = {}; const S = HMH.S(); S.tut = 9; S.tutForce = null; document.querySelectorAll('.dialog').forEach(d => d.remove());
+    o.released = HMH.SEASON.s3.released; HMH.UI.go('store'); o.storeHasIt = document.querySelector('#store-p').textContent.includes('The Long Weekend') && !document.querySelector('#store-p').textContent.includes('Coming soon: a new cast');
+    HMH.UI.go('play'); HMH.UI3.setTab('s3'); o.lockedTab = document.querySelector('#play-p').textContent.includes('The Long Weekend');
+    HMH.UI3.openSeasonPage('s3'); o.page = document.querySelector('.sheet').textContent.includes('Bob') && document.querySelector('.sheet').textContent.includes('Greta'); HMH.UI.closeAll();
+    HMH.UI2.onClick('buyreal', 's3'); HMH.UI2.onClick('confirmbuy', 's3'); o.owned = HMH.Save.owns('s3'); o.premiere = S.packs.inv.prem_s3;
+    o.plots = S.plots.length; o.annexOpen = [12, 13, 14, 15, 16, 17].map(i => HMH.Save.plotOpen(i));
+    HMH.UI3.setTab('s3'); o.ladder = document.querySelectorAll('#play-p .rv').length; HMH.UI2.onClick('rival', 'sandbar'); o.kickBar = document.querySelector('#kick').style.display !== 'none';
+    const res = HMH.Save.openPack('prem_s3'); o.premiereCid = res.cid; o.premiereIsS3 = HMH.CH[res.cid].season === 's3';
+    const pool = []; for(let i = 0; i < 40; i++){ HMH.Save.givePack('game', 1); pool.push(HMH.Save.openPack('game').cid); } o.mainPoolHasS3 = pool.some(c => HMH.CH[c].season === 's3');
+    HMH.UI.go('team'); o.teamShowsS3 = document.querySelector('#team-p').textContent.includes('Bob') || document.querySelector('#team-p').textContent.includes('Greta') || !!document.querySelector('.cc[data-id="bob"]');
+    HMH.UI.go('town'); o.townBld = !!document.querySelector('.bld[data-id="bob"], .bld[data-id="greta"]');
+    S.res.hype = 999; const win = await new Promise(rs => HMH.FB.start(HMH.RIVAL_BY_ID.cabana, x => rs(x.win), { bot:true, speed:60 })); o.matchRan = typeof win === 'boolean';
+    HMH.Save.matchDone(HMH.RIVAL_BY_ID.sandbar, { me:20, opp:3, td:2 }); o.chapterOpen = HMH.Save.chapterOpen('s3', HMH.SEASON.s3.story.chapters[0]); const rd = HMH.Save.readChapter('s3', 0); o.chapterReward = rd.nug;
+    o.next = HMH.Save.unlocked(HMH.RIVAL_BY_ID.cabana); return o; });
+  ok(r.released && r.storeHasIt && r.lockedTab, 'the new season appears in the Store and on the Play tabs (locked, with its price)');
+  ok(r.page, 'its store page lists the new cast');
+  ok(r.owned && r.premiere === 1, 'buying it unlocks the season and grants its Premiere Pack');
+  ok(r.plots === 18 && r.annexOpen.filter(Boolean).length === 2 && r.annexOpen[4] && r.annexOpen[5], 'the town grows: save plots now ' + r.plots + ', only that season\'s own 2 annex lots opened (lots 17-18): ' + JSON.stringify(r.annexOpen));
+  ok(r.ladder === 3 && r.kickBar, 'its 3-town ladder renders and a rival can be selected');
+  ok(r.premiereIsS3, 'the Premiere Pack draws from the new season only (' + r.premiereCid + ')');
+  ok(r.mainPoolHasS3, 'the new characters join the main Game Day pool');
+  ok(r.teamShowsS3 && r.townBld, 'the new characters show up on the Team screen and as buildings in the town');
+  ok(r.matchRan, 'a match against its rival (with its own beach field theme) runs to completion');
+  ok(r.chapterOpen && r.chapterReward === 8 && r.next, 'beating its first rival opens chapter 1 (+8 Nuggets) and the next rival');
+  ok(errs.length === 0, 'zero console errors (' + errs.length + ')' + (errs[0] ? ' ' + errs[0] : ''));
+  await b.close(); console.log(fails ? fails + ' FAILED' : 'SEASON 3 WORKS FROM ONE DATA FILE'); process.exit(fails ? 1 : 0);
+})();

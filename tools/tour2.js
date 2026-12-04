@@ -1,0 +1,20 @@
+const { launch } = require('./lib');
+(async () => {
+  const t = await launch({ q:'&debug=1' }); const { ev, shot, wait, page } = t;
+  await ev(() => { const S = HMH.S(); S.tut = 9; S.tutForce = null; document.querySelectorAll('.dialog').forEach(d => d.remove()); HMH.UI.renderTown(); });
+  await wait(300); await shot('v2/p2_town_day_event');
+  await ev(() => { HMH.UI.go('play'); HMH.UI3.setTab('ev'); const E = HMH.Save.evS(); E.st = 17; E.today = 2; HMH.UI2.renderPlay(); }); await wait(300); await shot('v2/p2_event_progress');
+  await ev(() => { document.querySelector('#play-p').scrollTop = 400; }); await wait(200); await shot('v2/p2_event_progress2');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI3.openCalendar(); }); await wait(300); await shot('v2/p2_calendar');
+  await ev(() => { document.querySelector('.sheet').scrollTop = 500; }); await wait(200); await shot('v2/p2_calendar2');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI2.openMissions(); }); await wait(300); await shot('v2/p2_missions');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI2.openSettings(); }); await wait(300); await shot('v2/p2_settings');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI.go('store'); }); await wait(300); await ev(() => { document.querySelector('#store-p').scrollTop = 330; }); await wait(200); await shot('v2/p2_store_seasons');
+  await ev(() => { HMH.UI.closeAll(); HMH.Save.ownSeason('s2', {}); HMH.UI.go('packs'); }); await wait(300); await shot('v2/p2_packs');
+  await ev(() => { HMH.UI2.onClick('odds', 'prem_s2'); }); await wait(300); await shot('v2/p2_odds_prem');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI2.onClick('odds', 'game'); }); await wait(300); await shot('v2/p2_odds_game');
+  await ev(() => { HMH.UI.closeAll(); HMH.UI.go('play'); HMH.UI3.setTab('s2'); const S = HMH.S(); S.league.snooze = { stars:2, wins:1, best:20 }; S.league.nocturne = { stars:1, wins:1, best:14 }; HMH.UI2.renderPlay(); }); await wait(300); await shot('v2/p2_ladder_progress');
+  await ev(() => { HMH.UI3.openStory('s2'); }); await wait(300); await shot('v2/p2_story_list');
+  await ev(() => { HMH.UI3.playChapter('s2', 0); }); await wait(300); await shot('v2/p2_chapter1'); await ev(() => { HMH.UI3.onClick('storynext'); }); await wait(200); await shot('v2/p2_chapter1b');
+  console.log('errors', t.logs.length); await t.close();
+})();

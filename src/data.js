@@ -139,8 +139,12 @@ const CHARS = [
    aw:{ name:'Landslide Election', desc:'Executive Order can be signed TWICE per half, and every decree comes with a shower of campaign confetti. (The crowd eats it up.)' },
    sig:{ label:'Rule Cards offered', vals:[3,3,3,4,4,5] } },
 ];
+CHARS.forEach(c => { c.season = 's1'; });
 const CH = Object.fromEntries(CHARS.map(c => [c.id, c]));
-const BY_RAR = RAR.map((_, i) => CHARS.filter(c => c.rar === i).map(c => c.id));
+/* later seasons push their cast in here (see seasons.js); pools are computed from the seasons a save owns */
+function registerChars(list){ list.forEach(c => { CHARS.push(c); CH[c.id] = c; }); }
+const poolByRar = (rar, owned) => CHARS.filter(c => c.rar === rar && (!owned || owned.includes(c.season))).map(c => c.id);
+const BY_RAR = RAR.map((_, i) => poolByRar(i, ['s1']));   // Season-1 pool, kept for tools that predate seasons
 const STARTERS = ['biff','dottie','gus','gerald'];
 
 /* Mayor's rule cards */
@@ -164,33 +168,35 @@ const RIVALS = [
   { id:'hoity',    name:'Hoity-Toity Hills',    team:'Gilded Snobs', rating:91, col:['#6a2fd0','#ffd23a'], pass:.6,  blitz:.3,  blurb:'They have a butler for every position. Even kicker.' },
 ];
 
+RIVALS.forEach((r, i) => { r.season = 's1'; r.idx = i; r.tier = i; });
+
 /* ---------- economy tables ---------- */
 const ECON = {
   start: { bucks:1500, snacks:700, hype:100, nuggets:150, gear:[12,0,0,0,0] },
   gameHype: 10, hypeStep: 3, winHypeRefund: 4,
   prodPerHour: { bucks:[120,155,195,240,290], snacks:[90,115,145,180,220], hype:[10,12,14,16,18] },
-  capHours:  [3,4,5,6,8],
+  capHours:  [4,6,8,10,12],
   rarMult:   [1,1.15,1.3,1.5,1.75],
-  levelCost: L => Math.round(30 + 2.2*Math.pow(L, 1.9)),                 // snacks, x rarMult
+  levelCost: L => Math.round((30 + 2.2*Math.pow(L, 1.9)) * (1 + Math.max(0, L - 15)*0.045)),   // snacks, x rarMult. Cheap early, steep late
   rankCap:   rank => rank*10,
   rankUp: [  // index = current rank-1 ; gear = [tier(0-based), qty] list
     { bucks:1200,  gear:[[0,6]],            mins:5   },
-    { bucks:5500,  gear:[[1,8]],            mins:30  },
-    { bucks:19000, gear:[[2,10]],           mins:120 },
-    { bucks:64000, gear:[[3,10],[4,4]],     mins:480 },
+    { bucks:11000, gear:[[1,8]],            mins:30  },
+    { bucks:90000, gear:[[2,10]],           mins:120 },
+    { bucks:470000,gear:[[3,10],[4,4]],     mins:480 },
   ],
   awaken: { bucks:2500, gear:[[1,5]], mins:30, copies:1, minRank:2 },
   sigCopies: [1,1,2,2,3],                                   // copies for sig 1..5
   stadium: [ // index = current stadium lvl-1
     { bucks:3000,  gear:[[0,10]],           mins:10  },
-    { bucks:12000, gear:[[1,10]],           mins:60  },
-    { bucks:42000, gear:[[2,12]],           mins:240 },
-    { bucks:120000,gear:[[3,12],[4,2]],     mins:720 },
+    { bucks:28000, gear:[[1,10]],           mins:60  },
+    { bucks:180000,gear:[[2,12]],           mins:240 },
+    { bucks:680000,gear:[[3,12],[4,2]],     mins:720 },
   ],
   stadiumNames: ['Sandlot Field','Little Bowl','Heights Stadium','Grand Gridiron','Palace of Pigskin'],
   plotsByLvl: [5,7,9,11,12],
-  resCapBase: { bucks:30000, snacks:20000, hype:600 },     // per stadium lvl multiplier below
-  resCapMult: [1,2,4,8,16],
+  resCapBase: { bucks:40000, snacks:20000, hype:600 },     // per stadium lvl multiplier below
+  resCapMult: [1,2,5,18,36],
   craftRatio: 3,
   speedCostPerMin: 1/8,        // nuggets per minute (min 1)
   crews: 2,
@@ -199,20 +205,26 @@ const ECON = {
   freePackEveryMin: 480, freePackMax: 2,
   winMeter: 4,
   loginBonus: 10,
+  /* Veteran Days: the time gate nothing can buy. A character earns one Veteran Day for every Practice Day (a calendar day on which you
+     finish a Game Day), never more than one per day. Needed to START a rank-up / awakening / signature level. */
+  mastery: { rank:[0,5,16,46], awaken:6, sig:[0,0,0,24,46], catchup:.5 },
+  eventStampCap: 4,
 };
 
 function speedCost(sec){ return Math.max(1, Math.ceil(sec/60 * ECON.speedCostPerMin)); }
-const hypeCost = i => ECON.gameHype + ECON.hypeStep*i;
-function rivalReward(i, win=true, stars=1){
-  const m = win ? 1 : 0.3;
+const tierOf = r => typeof r === 'number' ? r : r.tier;
+const hypeCost = r => ECON.gameHype + ECON.hypeStep*tierOf(r);
+function rivalReward(r, win=true, stars=1){
+  const i = tierOf(r), m = win ? 1 : 0.3, nm = (typeof r === 'object' && r.nugMul) || 1;
   const g = Math.min(4, Math.floor(i/2));
   const gear = [];
   if(win){ gear.push([g, 2 + (i%2)]); if(i >= 3) gear.push([Math.max(0,g-1), 2]); if(i >= 5) gear.push([Math.max(0,g-2), 2]); if(g === 4) gear[0][0] = 3; }
+  const merged = []; for(const [t, q] of gear){ const e = merged.find(x => x[0] === t); if(e) e[1] += q; else merged.push([t, q]); }
   return {
     bucks: Math.round((220 + 170*i + 40*i*i)*m),
     snacks: Math.round((120 + 90*i + 25*i*i)*m),
-    gear,
-    firstStar: 5 + i, firstClear: 10 + 3*i,
+    gear: merged,
+    firstStar: Math.round((5 + i)*nm), firstClear: Math.round((10 + 3*i)*nm),
   };
 }
 
@@ -237,11 +249,6 @@ const NUGGET_BUNDLES = [
   { id:'n2', n:'Gift Bag',   nug:550,  usd:4.99,  tag:'+10%' },
   { id:'n3', n:'Bucket',     nug:1200, usd:9.99,  tag:'+20%' },
   { id:'n4', n:'Barrel',     nug:6500, usd:49.99, tag:'BEST VALUE' },
-];
-const CONTENT_PACKS = [
-  { id:'s2', n:'Season 2: The Night Shift', nug:1500, usd:4.99,
-    blurb:'3 new characters, 6 night-league rival towns, Floodlight stadium skin. Unlocks free for everyone after you clear Season 1, or early right now.',
-    cast:['???','???','???'] },
 ];
 const MISSIONS = [
   { id:'play',    t:'Play 2 Game Days',          n:2, ev:'game',    nug:10 },
@@ -268,5 +275,5 @@ const rndi = (a,b) => Math.floor(rnd(a,b+1));
 const pick = arr => arr[Math.floor(Math.random()*arr.length)];
 function sigText(ch, lvl){
   const s = ch.sig, v = s.vals[lvl];
-  return ch.ab.desc.replace('{sig}', s.fmt ? s.fmt(v) : v);
+  return ch.ab.desc.replace(/\{sig\}/g, s.fmt ? s.fmt(v) : v);
 }

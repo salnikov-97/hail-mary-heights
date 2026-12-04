@@ -1,28 +1,40 @@
-# HAIL MARY HEIGHTS — Game Design Document
+# HAIL MARY HEIGHTS — Game Design Document (v2: the long-term game)
 
-> *Build the town. Build the team. Pull a legend.*
+> *Build the town. Build the team. Pull a legend. Come back tomorrow.*
 > A goofy town-builder × Retro Bowl-style football × FIFA-style pack-opening game for a phone browser.
-> This document describes the **playable vertical slice** (Season 1) and the product around it.
+> v1 was a weeks-long vertical slice. **v2 is built to run for years:** storied paid seasons, a fixed monthly event calendar, and a progression curve with a hard time floor.
 
 **Play:** https://salnikov-97.github.io/hail-mary-heights/ · **Source:** https://github.com/salnikov-97/hail-mary-heights
 
 ---
 
+## 0. What changed in v2 (read this first)
+
+| | v1 (the slice) | v2 |
+|---|---|---|
+| **Seasons** | Season 2 was a storefront. "Unlocks free after you clear Season 1." | **Season 1 is free forever. Every later season is a paid content pack, bought once.** A season is one data file: cast, rival ladder, chapter story, town/stadium/field reskin, store page. **Season 2, *The Night Shift*, ships complete** (4 characters, 7 rival towns, 8-part story, floodlit reskin, $6.99). Season 3 is announced and costs one more file. |
+| **Events** | none | **A fixed 12-month calendar.** Each calendar month always hosts the same goofy-rules event, every year, on the game clock (so Settings' time-skip previews any month). **December's *Snow Day Bowl* is live today.** |
+| **Progression** | A focused player maxed a Common in about a month. Prices were the only brake. | **A first fully maxed character (Lv 50, Rank 5, awakened, Signature 5) takes the average player ~100 days. No play pattern can do it in under 46.** The floor is a **time gate** ("Veteran Days") that grinding, speed-ups and spending cannot touch, not a bigger price. |
+| **Cast** | 12 characters | 16 (+ Tilly, Nurse Nancy, Boo, The Count) |
+| **Saves** | v1 | v2, migrated in place (tested against a real v1 save from the original release build) |
+
+---
+
 ## 1. The pitch in five lines
 
-1. **Your town is your team.** 12 original, loud characters each own a building that produces resources over time, and each plays a football position with an ability that fits who they are. Rank a player up and their building literally grows.
-2. **Clash of Clans loop, football instead of raids.** Collect → upgrade (timers, crews) → play a short 3–4 minute game against a rival town → wins pay for upgrades → the town gets bigger.
-3. **Marvel Contest of Champions progression.** Each character has one fixed rarity, a **base ability**, an **awakened ability**, and **signature levels from duplicates**.
-4. **Rare means *different*, not bigger.** Legendary and Mythic pulls change *how the whole team plays* (live-drawn routes, undoing a play, rewriting the rules). No Madden / NFL angle: it's a town.
-5. **The pack opening is the show.** A football you tap. Each tap cracks it or upgrades it through five rarity tiers; the top two rarities get a full tunnel walkout. Free to play, no pay-to-win, odds always shown.
+1. **Your town is your team.** Characters are loud, original, one-joke-deep, and each owns a building that produces resources. Rank a player up and their building grows.
+2. **Clash of Clans loop, football instead of raids.** Collect → upgrade (timers, crews) → play a 3–4 minute game against a rival town → wins pay for upgrades → the town gets bigger.
+3. **Marvel Contest of Champions progression.** Each character has one fixed rarity, a base ability, an awakened ability and signature levels from duplicates.
+4. **Rare means *different*, not bigger.** The rarer the character, the more of the *game* they change (a flickering ghost you must time your throws to, a vampire kicker who turns 4th downs into free first downs, a mayor who rewrites the rules).
+5. **The pack opening is the show,** and **the calendar is the heartbeat:** a new goofy event every month, a new season when the story needs one.
 
 ### Design pillars
-| Pillar | What it means in the slice |
+| Pillar | What it means |
 |---|---|
-| **Goofy, original, readable** | Characters are one-joke-deep archetypes with a mechanic that *is* the joke (the gym jock gets a guaranteed tackle break, then sets up a camping chair). |
+| **Goofy, original, readable** | A character's mechanic *is* the joke. |
 | **Upgrading is the core loop** | New characters are rare and thrilling; everything else is making the ones you have deeper (Level → Rank → Awaken → Signature). |
-| **Respect the player** | PvE only, no energy-refill sales, no skips of hard content, published odds, pity timers, duplicates are never wasted. |
-| **Juice** | Screen shake, procedural sound, light, haptics, confetti: especially on pulls. |
+| **Respect the player** | PvE only; no energy sales; **time is never for sale**; published odds; pity timers; duplicates never wasted; **nothing earned is ever lost** (unclaimed event rewards are delivered when the month ends). |
+| **Juice** | Screen shake, procedural sound, light, haptics, confetti, walkouts. |
 
 ---
 
@@ -31,107 +43,151 @@
 ```
  collect Bucks/Snacks/Hype from buildings ──► spend Snacks to LEVEL, Bucks+gear+time to RANK UP (grows the building)
         ▲                                                     │
-        │                                                     ▼
-  town grows (stadium, plots, decor)  ◄──  win Game Days vs rival towns  ──► gear, Bucks, Snacks, Nuggets, free packs
-        ▲                                                     │
-        └───────────  open footballs: new legends / duplicates (Awaken, Signature)  ◄──┘
+        │   finish ONE Game Day a day = a PRACTICE DAY        ▼
+  town grows (stadium, annex lots,     ◄──  win Game Days vs rival towns / the monthly event ──► gear, Bucks, Snacks, Nuggets, packs
+  night skin, event decor)                                    │
+        ▲                                                     ▼
+        └── chapters of the season story ◄── open footballs: new legends / duplicates (Awaken, Signature) ◄──┘
+        └── every Practice Day is a VETERAN DAY for every character: the time gate that paces Rank 3/4/5, Awakening and Signature
 ```
-Session shape (3–10 min): collect bubbles → spend → play 1–3 games → open a pack → check timers. Timers (rank-ups, awakenings, stadium) provide the "come back later" hook and the **time-based monetization**.
+Session shape (3–10 min): collect bubbles → spend → play 1–3 games (the first one stamps today's Practice Day) → open a pack → check timers and the event.
 
 ---
 
-## 3. The cast (12 characters, exactly one rarity each)
+## 3. The cast (16 characters, exactly one rarity each)
 
-Positions in the starting lineup: **QB, RB, WR, WR, TE, DL, LB, DB, DB, K** (10 slots; unfilled slots are generic "Town Rookies" who scale with your team so the town never feels empty).
+Positions in the starting lineup: **QB, RB, WR, WR, TE, DL, LB, DB, DB, K**. Unfilled slots are generic "Town Rookies" who scale with your team.
 
-| # | Character | Pos | Rarity | Building → resource | Base ability (what it *does*) | Awakened ability | Signature (dupes) scales |
+### Season 1: Heights League (free)
+| # | Character | Pos | Rarity | Building → resource | Base ability (what it *does*) | Awakened | Signature scales |
 |---|---|---|---|---|---|---|---|
-| 1 | **Biff "Beefcake" Brannigan**, the gym jock | RB | Common | Iron Palace Gym → **Hype** | **Protein Rush** *(pre-snap)*: his next carry shrugs off 1 tackle attempt ("SHRUGGED OFF!")… then he unfolds a **camping chair** and sits out the next 2 plays | **Chair Day Off**: nap shrinks to 1 play, comes back with +15% speed for the drive | tackles shrugged off: 1,1,1,2,2,3 |
-| 2 | **Nana Dottie Dynamite**, the bingo grandma | K | Common | Dottie's Bake Sale & Bingo → **Snacks** | **Butterscotch Boost** *(passive)*: field-goal sweet spot ×1.4 wider, +8 yd range | **Hip Replacement Hype**: FGs of 45+ yards are worth **4 points** | sweet-spot ×1.40 → ×1.80 |
-| 3 | **Gus "Mop" Mulligan**, the night janitor | DB | Common | Mulligan's Super Suds Car Wash → **Bucks** | **Wet Floor** *(defense, 2-play cooldown)*: drops a sign + puddle in the carrier's path; first runner through slips | **Mop Bucket Mayhem**: puddle doubles, slows everyone in it 35% | puddle lifetime 4 → 7.5 s |
-| 4 | **Gentle Gerald Plumb**, the apologetic baker | DL | Common | Gerald's Gentle Bakery → **Snacks** | **Terribly Sorry** *(passive)*: guaranteed sack within 1.5 yd of the QB; the flustered QB throws wild next snap ("SORRY!! SACK!") | **Scone Strip**: sacks also strip the ball 35% of the time | radius 1.5 → 2.2 yd |
-| 5 | **Tinfoil Terry Pickles**, the conspiracy DJ | QB | Rare | Pickles' Pirate Radio Shack → **Hype** | **Red String** *(passive)*: every receiver shows how open he is (green/yellow/red), best target starred, wild throws scatter 30% less | **I KNEW IT!**: marks the blitzers before the snap | scatter reduction 30% → 65% |
-| 6 | **Pizza Pete Marinara**, the delivery daredevil | WR | Rare | Marinara's Pizza Palace → **Snacks** | **Hot Delivery** *(offense, 3-play cd)*: toss a pizza; the 2 nearest defenders abandon the play to chase it | **Extra Cheese**: chasers stay stuck +2 s, Pete gets a speed burst | chase time 1.6 → 2.9 s |
-| 7 | **Sheriff Dale "Speed Trap" Biscuit**, the sheriff & his dog | LB | Rare | Biscuit's Speed Trap Toll → **Bucks** | **Good Boy, Fetch!** *(defense, 3-play cd)*: Biscuit latches on and slows the carrier 45% | **K-9 Unit**: two dogs; carrier can't juke while a dog is attached | hold time 2.0 → 4.0 s |
-| 8 | **Trixie & Trina Twirl**, the cheer twins | WR | **Epic** | Twirl Sisters' Cheer Academy → **Hype** | **Twin Threat** *(passive)*: on every pass play the twins split and **both** are throwable: a third receiver the defense can't double | **Switcheroo**: after a catch, swap with the other twin in a glitter cloud; defenders tackle the smoke | twin catch bonus +10% → +34% |
-| 9 | **Little Timmy Tuttle**, the 9-year-old CEO | WR | **Epic** | Timmy's Lemonade Empire, LLC → **Snacks** | **Group Project** *(live)*: after **any** catch, tap a teammate to lateral: hook-and-ladders and lateral chains are on | **Delegate**: laterals can't be picked off, receiver gets a 2.5 s Synergy Sprint | lateral speed boost +10% → +30% |
-| 10 | **Wanda Whistlestop**, the crossing guard | QB | **Legendary** | Wanda's Crosswalk Control HQ → **Bucks** | **Traffic Control (HOT ROUTES)**: after the snap, **drag from any receiver to redraw his route live**; he follows your finger | **STOP!**: a giant stop paddle freezes every defender within 8 yd of the QB for 1.4 s (once per drive) | redirects per play: 1,1,2,2,3,4 |
-| 11 | **Doc Ignatius Tock**, the clockmaker | DB | **Legendary** | Tock's Clock Tower → **Hype** | **Rewind** *(once per game)*: after a bad play, **undo it**: down, distance, score and field snap back and you replay the snap (costs clock) | **Borrowed Time**: 2 s of slow-motion for everyone except your ball carrier and controlled defender | clock cost 10 s → 0 s |
-| 12 | **Mayor Dalton "Handshake" Boondoggle**, the career politician | TE | **Mythic** | Boondoggle Country Club & Fundraiser → **Bucks** | **Executive Order** *(once per half)*: sign a decree: choose **1 of 3 rule cards**: *Fifth Down*, *Eminent Domain* (+15 yd), *Ref Appreciation Day* (+10 yd & first down), *Filibuster* (freeze the clock for the drive), *Tax Cut* (next TD = 8 pts) | **Landslide Election**: decree available **twice** per half | cards offered 3 → 5 |
+| 1 | **Biff "Beefcake" Brannigan**, gym jock | RB | Common | Iron Palace Gym → Hype | **Protein Rush** *(pre-snap)*: next carry shrugs off a tackle… then he unfolds a camping chair and sits out 2 plays | **Chair Day Off**: nap 1 play, +15% speed after | tackles shrugged 1→3 |
+| 2 | **Nana Dottie Dynamite**, bingo grandma | K | Common | Bingo → Snacks | **Butterscotch Boost**: sweet spot ×1.4 wider, +8 yd range | **Hip Replacement Hype**: FGs of 45+ yd are worth 4 | ×1.4→×1.8 |
+| 3 | **Gus "Mop" Mulligan**, night janitor | DB | Common | Super Suds Car Wash → Bucks | **Wet Floor** *(defense, cd 2)*: puddle in the carrier's path, first runner slips | **Mop Bucket Mayhem**: bigger puddle, slows 35% | lifetime 4→7.5 s |
+| 4 | **Gentle Gerald Plumb**, apologetic baker | DL | Common | Gentle Bakery → Snacks | **Terribly Sorry**: guaranteed sack within 1.5 yd; flustered QB throws wild | **Scone Strip**: 35% strip | radius 1.5→2.2 |
+| 5 | **Tinfoil Terry Pickles**, conspiracy DJ | QB | Rare | Pirate Radio → Hype | **Red String**: every receiver shows how open he is; scatter −30% | **I KNEW IT!**: marks blitzers | −30%→−65% |
+| 6 | **Pizza Pete Marinara**, delivery daredevil | WR | Rare | Pizza Palace → Snacks | **Hot Delivery** *(cd 3)*: toss a pizza, 2 defenders chase it | **Extra Cheese**: stuck longer, speed burst | 1.6→2.9 s |
+| 7 | **Sheriff Dale "Speed Trap" Biscuit** | LB | Rare | Speed Trap Toll → Bucks | **Good Boy, Fetch!** *(cd 3)*: dog slows carrier 45% | **K-9 Unit**: two dogs, no juking | 2.0→4.0 s |
+| 8 | **Trixie & Trina Twirl**, cheer twins | WR | **Epic** | Cheer Academy → Hype | **Twin Threat**: a 3rd receiver the defense can't double | **Switcheroo** | +10%→+34% |
+| 9 | **Little Timmy Tuttle**, 9-year-old CEO | WR | **Epic** | Lemonade Empire → Snacks | **Group Project**: lateral after any catch | **Delegate** | +10%→+30% |
+| 10 | **Wanda Whistlestop**, crossing guard | QB | **Legendary** | Crosswalk HQ → Bucks | **Traffic Control**: redraw routes live | **STOP!** | 1→4 hot routes |
+| 11 | **Doc Ignatius Tock**, clockmaker | DB | **Legendary** | Clock Tower → Hype | **Rewind** *(once/game)*: undo a play | **Borrowed Time** | clock cost 10→0 s |
+| 12 | **Mayor Dalton "Handshake" Boondoggle** | TE | **Mythic** | Country Club → Bucks | **Executive Order**: 1 of 3 rule cards | **Landslide Election** | 3→5 cards |
 
-**Rarity ladder = mechanic ladder (never just bigger numbers).** Stats differ by only a few points between rarities; what changes is *what the ability is*:
+### Season 2: The Night Shift ($6.99, one-time)
+The sun goes down; Doc Tock's clock strikes twenty-five; the **Night League** (towns that only play after dark) wants a game. Four night-job characters join. Each is placed on the rarity ladder **by what it changes**:
 
-| Rarity | Count | What the ability does to the game |
+| Character | Pos | Rarity | Building → res | What it changes (the joke) | Awakened | Signature scales |
+|---|---|---|---|---|---|---|
+| **Tilly "Jackknife" Truckton**, overnight trucker | RB | **Common** | 24-Hour Truck Stop → Bucks | **Air Horn** *(pre-snap, recharges 2 plays)*: HONK. Every DL and LB flinches (stunned) at the snap. **A flavorful situational trick**, like Gus's puddle, no new rule. | **Convoy**: the safeties flinch too; Tilly +15% speed that play | flinch 0.6→1.3 s |
+| **Nurse Nancy "Nodoff" Nightingale**, graveyard-shift nurse | LB | **Rare** | Night Clinic & Vending Machine → Snacks | **Lullaby Shot** *(defense, cd 3)*: a giant syringe; the carrier goes DROWSY (slowed), then **falls asleep**; free tackle. **A distraction/control mechanic**, the Rare tier (Pete's pizza, Dale's dog). | **Visiting Hours**: the sleeper snores a cloud that slows every offensive player within 6 yd for 2.5 s | sleep 1.4→3.2 s |
+| **Mortimer "Boo" Bumbershoot**, ghost landlord | TE | **Epic** | Haunted Apartments → Hype | **Spectral Timing** *(passive)*: a receiver no defender can cover, **never intercepted or batted**, but he **flickers**: solid for N% of every 1.8 s cycle, ghost the rest. Throw while the ring is bright for a sure catch; throw while he is a ghost and the ball sails through. **Changes the offense's structure and adds a timing skill**, the Epic tier (Twins' 3rd receiver, Timmy's laterals). | **Poltergeist**: after a catch he stays faded 1.6 s; the first tackler phases through | solid 45→75% |
+| **Count Valdemar Von Tally**, vampire accountant | K | **Legendary** | Tax Crypt & Accounting → Bucks | **Bat Trick** *(4th down, once per half)*: a third option beside punt and field goal. He turns into a bat, grabs the ball and flaps N yards upfield, untouchable: **a sure first down (or a touchdown from the 10) whenever you need N or less. You never punt again.** **A new verb that changes how the whole team calls 4th downs**, the Legendary tier. | **Compound Interest**: each field goal is worth +1 more than your last (3, 4, 5, 6) | 12→25 yd |
+
+*Why not a Mythic?* A Mythic *rewrites the rules* (Mayor). We would rather ship four finished, tested mechanics than five rushed ones; the Season 2 pool simply has no Mythic, and the odds table says so.
+
+**Rarity ladder = mechanic ladder (never just bigger numbers).** Stats differ by a few points between rarities:
+
+| Rarity | Count (S1+S2) | What the ability does to the game |
 |---|---|---|
-| Common (4) | Biff, Dottie, Gus, Gerald | A flavorful situational trick. Fully viable; they are your starters. |
-| Rare (3) | Terry, Pete, Dale | An *information* or *distraction* mechanic (see the defense, bait the defense, summon a helper). |
-| Epic (2) | Twins, Timmy | **Changes the offense's structure**: a 3rd receiver, or lateral chains. |
-| Legendary (2) | Wanda, Doc | **New verb**: draw routes live / undo time. The team plays differently when they are on the field. |
-| Mythic (1) | The Mayor | **Rewrites the rules** of the game itself. |
+| Common | 5 | A flavorful situational trick. Fully viable; your starters. |
+| Rare | 4 | An *information*, *distraction* or *control* mechanic. |
+| Epic | 3 | **Changes the offense's structure** (3rd receiver, laterals, an uncoverable-but-flickering ghost). |
+| Legendary | 3 | **A new verb**: draw routes live / undo time / become a bat on 4th down. |
+| Mythic | 1 | **Rewrites the rules.** |
 
-Visible growth: building art gains awnings/lights → flags → gold trim → light beams as Rank goes 1→5; the Stadium goes Sandlot → Little Bowl → Heights Stadium → Grand Gridiron → Palace of Pigskin, unlocking plots, fountain, lamps, statues and fireworks.
+Visible growth: building art gains awnings/lights → flags → gold trim → light beams as Rank goes 1→5; the Stadium goes Sandlot → Little Bowl → Heights Stadium → Grand Gridiron → Palace of Pigskin.
 
 ---
 
-## 4. Progression (Marvel Contest of Champions-style)
+## 4. Progression: three clocks, one floor
+
+Marvel-style layers (unchanged shape, retuned numbers):
 
 | Layer | Source | Cost (Common ×1.0 … Mythic ×1.75) | Effect |
 |---|---|---|---|
-| **Level 1–50** | Snacks | 30 + 2.2·L^1.9 Snacks per level, cheap early and steep late (**63,751** total to 50) | +0.8 to each stat per level. Cap = 10 × Rank. Instant. |
-| **Rank 1–5** | Bucks + **Gear tier = current rank** + crew time | 1,200 / 5,500 / 19,000 / 64,000 Bucks (**89,700** total), 6×T1, 8×T2, 10×T3, 10×T4+4×T5, 5 min → 8 h | +2 stats, higher level cap, **their building upgrades** (more production, bigger storage, new art). Capped by Stadium level +1. |
-| **Awaken** | 1 spare copy + 2,500 Bucks + 5×T2, 30 min, needs Rank 2 | | Unlocks the **awakened ability** |
-| **Signature 1–5** | Spare copies: 1,1,2,2,3 (9 total) | | Scales one parameter of the base ability (see cast table) |
-| **Stadium 1–5** | Bucks + gear + time | 3,000 / 12,000 / 42,000 / 120,000 Bucks (**177,000**), 10m → 12h | +plots (5/7/9/11/12), rank cap, storage cap, visible stadium & decor |
+| **Level 1–50** | Snacks | `(30 + 2.2·L^1.9)·(1 + 0.07·max(0, L−15))`: cheap early, steep late (**126,000** total to 50) | +0.8 to each stat per level. Cap = 10 × Rank. Instant. |
+| **Rank 1–5** | Bucks + gear (tier = rank) + crew time **+ Veteran Days** | 1,200 / 11,000 / 90,000 / 470,000 Bucks (**572,200**), 6×T1, 8×T2, 10×T3, 10×T4 + 4×T5, 5 min → 8 h (skippable) | +2 stats, higher level cap, **the building upgrades**. Capped by Stadium level + 1. |
+| **Awaken** | 1 spare copy + 2,500 Bucks + 5×T2, 30 min **+ 6 Veteran Days**, Rank 2 | | Unlocks the awakened ability |
+| **Signature 1–5** | Spare copies 1,1,2,2,3 (9 total) **+ Veteran Days: Sig 4 at 24, Sig 5 at 46** | | Scales one parameter |
+| **Stadium 1–5** | Bucks + gear + time | 3,000 / 28,000 / 180,000 / 680,000 Bucks (**891,000**; 1→4, needed for Rank 5, is **211,000**), 10 min → 12 h | plots, rank cap, storage, look |
 
-**Duplicates are never wasted:** a duplicate = 1 *spare copy* (Awaken/Signature) + bonus gear **of the tier matching its rarity** (Common 3×T1, Rare 2×T2, Epic 2×T3, Legendary 1×T4, Mythic 1×T5) + bonus Snacks (60/120/250/500/900).
+### 4.1 The three clocks
+A fully maxed character is gated by three *independent* clocks. The player can speed up the first two. **Nobody can speed up the third.**
+
+| Clock | What | Can you buy past it? |
+|---|---|---|
+| **Resources** | Snacks (levels), Bucks (ranks, Stadium), gear tiers (crafted 3→1), spare copies from packs | Partly: duplicates give Snacks/gear, Nuggets buy packs. Bucks and Snacks are **never sold**. |
+| **Crew timers** | Rank-up / Awaken / Stadium build times (5 min → 12 h, 2 crews, a 3rd for 600 Nuggets) | Yes: speed-ups (1 Nugget per 8 min). Total: ~10.6 h of rank timers per character. Never the bottleneck. |
+| **Veteran Days** | Calendar time | **No.** |
+
+### 4.2 Veteran Days (the time gate)
+- **Practice Day:** a calendar day (game clock) on which you **finish a Game Day** (win or lose, any season, event or forfeit). One per day, never more.
+- **Veteran Day:** every Practice Day is one Veteran Day for every character in town. Gates (cumulative): **Rank 3 at 5 · Awaken at 6 · Rank 4 at 16 · Signature 4 at 24 · Rank 5 and Signature 5 at 46.**
+- A newcomer joins with a **head start of half the town's experience** (`vd0 = P − ⌊P/2⌋`). A character's Veteran Days can therefore **never exceed the town's Practice Days**, which is what makes the floor provable.
+- **No streaks, no penalties.** Miss a day and nothing resets; it just takes one more calendar day. One Game Day a day is all it asks.
+- **Honest UI.** The character sheet shows `Veteran Days 12 / 46` with milestones; a gated button becomes "Seasoning: Rank 4 needs 16 Veteran Days. You are at 12. No speed-up, pack or grind can make days pass faster." The missions screen shows today's stamp.
+
+### 4.3 Why a Practice Day and not a long countdown
+Live-service references (see §13) agree that long timers are the mechanic players resent most, and that daily and weekly cycles are the kind players accept. A 46-day countdown would be a wall; a Practice Day is a *habit with no cost for missing it*. It still has to be fair: a Veteran Day is awarded for every character at once, so ranking a roster in parallel never blocks the player.
+
+### 4.3b The floor is attackable only by the clock
+- The game clock never moves backwards (a phone clock set back changes nothing; `hw`, the high-water mark, is persisted). Moving a phone clock *forward* is the one thing a client-only game cannot stop; it harms only the player's own PvE save and is documented in §14.
+- The **Settings > Pitch / Judge tools** time-skip is a deliberate preview tool. Using it is recorded (`warp`) and shown in Settings.
 
 ---
 
-## 5. Economy (lean: 3 resources + 1 premium + 5 material tiers, nothing else)
+## 5. Economy (lean: 3 resources + 1 premium + 5 material tiers)
 
 | Currency | Name | Made by | Spent on |
 |---|---|---|---|
-| Resource 1 | **Bucks** | Car Wash, Speed Trap, Crosswalk HQ, Country Club; match wins | Ranks, awakenings, Stadium, Bench Packs |
-| Resource 2 | **Snacks** | Bakery, Bingo, Pizza Palace, Lemonade Empire; match wins; dupes | Leveling characters |
-| Resource 3 | **Hype** | Gym, Radio Shack, Cheer Academy, Clock Tower; 4 refunded per win | Kicking off a Game Day (10 Hype, +3 per rival tier, so 10 → 31) |
-| Premium | **Nuggets** (golden chicken nuggets) | Daily login/missions, rival first-clears, tutorial; or bought | Packs, skins, speed-ups, 3rd crew |
-| Materials ×5 | **Gear T1–T5**: Duct Tape, Lucky Socks, Mouthguard, Foam Finger, Golden Whistle | Match wins (higher tier from harder rivals), duplicates, 3→1 crafting | Rank-ups (tier = rank), awakening, Stadium |
+| Resource 1 | **Bucks** | Car Wash, Speed Trap, Crosswalk HQ, Country Club, **Truck Stop, Tax Crypt**; match wins | Ranks, awakenings, Stadium, Bench Packs |
+| Resource 2 | **Snacks** | Bakery, Bingo, Pizza Palace, Lemonade Empire, **Night Clinic**; match wins; dupes; event milestones | Leveling characters |
+| Resource 3 | **Hype** | Gym, Radio Shack, Cheer Academy, Clock Tower, **Haunted Apartments**; 4 refunded per win | Kicking off a Game Day (10 Hype, +3 per rival tier) |
+| Premium | **Nuggets** | Daily login/missions, rival first-clears, **story chapters, monthly event track**, tutorial; or bought | Packs, skins, speed-ups, 3rd crew |
+| Materials ×5 | **Gear T1–T5** | Match wins (tier by rival, plus the two below it), duplicates, 3→1 crafting | Rank-ups, awakening, Stadium |
 
-**Building production (per hour, by Rank 1→5) and storage:** Bucks 120/155/195/240/290 · Snacks 90/115/145/180/220 · Hype 10/12/14/16/18 (+1.2% per character level). Buildings store 3/4/5/6/8 hours of output; tap the floating bubble to collect (offline progress works). Resource caps rise with the Stadium.
+**Building production (per hour, Rank 1→5):** Bucks 120/155/195/240/290 · Snacks 90/115/145/180/220 · Hype 10/12/14/16/18 (+1.2% per level). **Storage: 4 / 6 / 8 / 10 / 12 hours of output** (v1 was 3–8 h; longer windows are kinder to casual players). Resource caps by Stadium: Bucks 40K/80K/200K/**720K/1.44M**, Snacks and Hype scale the same way (a Mythic's final rank must fit in storage).
 
-**Timers & crews:** 2 crews work in parallel (a 3rd is purchasable); rank-ups 5 min → 8 h, Stadium up to 12 h. **Speed-up price: 1 Nugget per 8 minutes** (1 h = 8, 8 h = 60, 24 h = 180).
+**Timers & crews:** 2 crews (a 3rd for 600 Nuggets). **Speed-up: 1 Nugget per 8 minutes** (1 h = 8, 8 h = 60, 24 h = 180), build/training timers only.
 
-### Free-path income (simulated: 3 check-ins/day, 8 Game Days/day, 70% win rate)
-| Stage | Bucks/day | Snacks/day | Hype/day | Games affordable/day (avg 20 Hype) |
-|---|---|---|---|---|
-| Day 1 (4 starters, Rank 1) | 1,080 | 1,620 | 90 | 4 (6+ on the cheap early rivals) |
-| Week 1 (7 buildings, Rank 2) | 3,720 | 4,140 | 288 | 14 |
-| Month 1 (10 buildings, Rank 3) | 8,775 | 8,700 | 630 | 31 |
-| Month 3 (12 buildings, Rank 4–5) | 22,560 | 12,960 | 1,440 | 72 |
+### Match rewards per win (the ladder sets the tier; rewards scale with it)
+**Heights League (Season 1):**
 
-**Match rewards (per win):**
-| Rival | Rating (power) | Bucks | Snacks | Gear | Nuggets (first star / first clear) |
-|---|---|---|---|---|---|
-| 1 Mudflap Meadows | 38 (380) | 220 | 120 | 2×T1 | 5 / 10 |
-| 2 Port Cheddarton | 44 | 430 | 235 | 3×T1 | 6 / 13 |
-| 3 Lower Upper Tooting | 50 | 720 | 400 | 2×T2 | 7 / 16 |
-| 4 Sasquatch Falls | 57 | 1,090 | 615 | 3×T2, 2×T1 | 8 / 19 |
-| 5 Pickleburg | 64 | 1,540 | 880 | 2×T3, 2×T2 | 9 / 22 |
-| 6 Mount Gravy | 72 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 10 / 25 |
-| 7 Saint Soggy | 81 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 11 / 28 |
-| 8 Hoity-Toity Hills | 91 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 12 / 31 |
+| Rival | Rating | Hype | Bucks | Snacks | Gear | Nuggets: first star / first clear |
+|---|---|---|---|---|---|---|
+| 1 Mudflap Meadows | 38 | 10 | 220 | 120 | 2×T1 | 5 / 10 |
+| 2 Port Cheddarton | 44 | 13 | 430 | 235 | 3×T1 | 6 / 13 |
+| 3 Lower Upper Tooting | 50 | 16 | 720 | 400 | 2×T2 | 7 / 16 |
+| 4 Sasquatch Falls | 57 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 8 / 19 |
+| 5 Pickleburg | 64 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 9 / 22 |
+| 6 Mount Gravy | 72 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 10 / 25 |
+| 7 Saint Soggy | 81 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 11 / 28 |
+| 8 Hoity-Toity Hills | 91 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 12 / 31 |
 
-Every win drops its rival's main gear tier **plus the two tiers below it**, so a player who farms a strong rival still receives the lower tiers they need. **There is deliberately no T5 faucet from matches**: Golden Whistles come from crafting (3 → 1), Prime Time packs' duplicates and Mythic duplicates.
+**The Night Shift (Season 2):**
 
-Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. Losses pay 30% Bucks/Snacks, no gear.
+| Rival (team) | Rating | Hype | Bucks | Snacks | Gear | Nuggets: star / clear |
+|---|---|---|---|---|---|---|
+| 1 Snooze Junction (Sleepwalkers) | 62 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 5 / 11 |
+| 2 Port Nocturne (Night Crawlers) | 70 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 5 / 13 |
+| 3 Hootenholler (Barn Owls) | 78 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 6 / 15 |
+| 4 Moonpie Mesa (Lunar Lunches) | 86 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 7 / 17 |
+| 5 Graveyard Shiftington (Overtimers) | 95 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 7 / 19 |
+| 6 Cape Coffinaveral (Rocket Ghouls) | 104 | 34 | 4,140 | 2,440 | 4×T4, 2×T3 | 8 / 20 |
+| 7 Eternal Noon (Sunbeams, finale) | 112 | 37 | 4,990 | 2,955 | 5×T4, 2×T3 | 8 / 22 |
 
-**Free Nuggets:** login 10 + four missions × 10 = **50/day**, plus **368** one-time for 3-starring all 8 rivals, plus 25 (tutorial) + 150 (start).
-**Free packs:** Daily Locker pack every 8 h (stores 2) + a free Game Day Pack every 4 wins ≈ **4.4 free Game Day Packs/day** for an engaged player (≈2–3 for a casual one).
+There is deliberately **no T5 faucet from matches**; Golden Whistles come from crafting (3→1) and Mythic duplicates. Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. Losses pay 30%, no gear. Season Nugget rewards are ×0.6 (a paid pack should not refund itself).
 
-### Pacing checks (simulation, `tools/econ.js`)
-- Bot-played sweeps (`tools/stats.js`): the starter team (power ≈ 415) beats Mudflap, Cheddarton and Tooting (#1–3) comfortably, is roughly 50/50 against Pickleburg (#5) and loses to Mount Gravy / Saint Soggy / Hoity-Toity (#6–8). A roster at Level 20 beats Mount Gravy (#6) about 3 times in 4, while Hoity-Toity Hills (#8) is still a wall at Level 40 and wants a nearly maxed roster. **Upgrading visibly changes outcomes.** (A human steers better than the bot, so real thresholds sit slightly lower.)
-- One Common at Level 1→50 ≈ 7.3 days of Snacks at month-1 income; the whole roster ≈ 77 days of Snacks at month-3 income. Bucks (rank-ups cost ~90K per character, Stadium 177K), five gear tiers and crew time pace the rest.
-- Prime Time Pack = 5 days of daily Nuggets · Content Pack = 30 days (24 with first-clears) · Third crew = 12 days.
+### Free Nuggets
+- **Daily:** login 10 + four missions × 10 = **50/day**.
+- **Monthly event track:** 55 Nuggets + a Game Day Pack + a Prime Time Pack + 5,000 Snacks + 6 Mouthguards + the month's town prize (15 active days at 4 stamps/day).
+- **One-time:** Season 1 rivals + story **419**; Season 2 rivals + story **318**; tutorial 25; start 150.
+- **Season 2 is not purchasable with Nuggets.** It is a paid content pack; it pays back 318 Nuggets over the ladder and story.
+- A Prime Time Pack (250) = 5 days of daily Nuggets · a third crew (600) = 12 days.
+
+### Free packs
+Locker: 1 per 8 h (stores 2) + a free Game Day Pack per 4 wins ≈ **4.4 free Game Day Packs/day** for an engaged player.
 
 ---
 
@@ -139,141 +195,257 @@ Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. L
 
 | Pack | Cost | Common | Rare | Epic | Legendary | Mythic | Pity |
 |---|---|---|---|---|---|---|---|
-| **Bench Pack** | 1,800 Bucks | 75% | 20% | 5% | 0 | 0 | none (soft-currency sink) |
-| **Game Day Pack** | free (timer / win meter / missions) or 90 Nuggets | 58% | 28% | 10% | 3.2% | 0.8% | Epic+ by pack 10 · Legendary+ by 30 · Mythic by 120 |
+| **Bench Pack** | 1,800 Bucks | 75% | 20% | 5% | 0 | 0 | none |
+| **Game Day Pack** | free or 90 Nuggets | 58% | 28% | 10% | 3.2% | 0.8% | Epic+ by 10 · Legendary+ by 30 · Mythic by 120 |
 | **Prime Time Pack** | 250 Nuggets | 0 | 55% | 33% | 10% | 2% | Legendary+ by 15 · Mythic by 60 |
+| **Season Premiere Pack** (one, free with the season) | — | 0 | 45% | 35% | 20% | 0 | guaranteed pull from **that season's cast only** |
 
-Rarity is rolled first, then a character of that rarity is chosen uniformly (Game Day: each Common 14.5%, Rare 9.3%, Epic 5%, Legendary 1.6%, Mythic 0.8%). Packs yield **one** character: every pull is an event.
+**The pool is every season you own.** Rarity is rolled first, then a character is picked uniformly from owned characters of that rarity (S1 alone: each Common 14.5%; S1+S2: 11.6%). A rarity that has nobody in the pool rolls down to the nearest rarity that does, and the odds screen shows the real, post-roll numbers. Packs yield **one** character: every pull is an event.
 
-**Simulated (20,000 players, 4 starters owned):** Game Day Packs → first new Epic after **7.1** packs, first Legendary **20.5**, first Mythic **78** (median 88, 90th pct 120, hard cap 120), full 12/12 collection **96** packs. Free path: all 12 in **~22 days**, first Legendary ≈ day 5, Mythic ≈ day 17. Prime Time: first Legendary **8.3**, Mythic **35**, all 12 in **43** packs.
+**Monte Carlo (`tools/econ.js`, 12,000 players per row):**
+
+| Pool | Pack | first new Epic | first Legendary | first Mythic | whole pool |
+|---|---|---|---|---|---|
+| S1 (12) | Game Day | 7.2 packs | 20.6 | 77 | 96 |
+| S1+S2 (16) | Game Day | 7.2 | 20.7 | 77 | 129 |
+| S1 (12) | Prime Time | 3.1 | 8.3 | 35 | 43 |
+| S1+S2 (16) | Prime Time | 3.0 | 8.3 | 35 | 56 |
+
+**Spare copies for a full max** (1 Awaken + 9 Signature = **10 copies of one character**): a given Common shows up in 14.5% of Game Day Packs, so 69 packs ≈ 16 days of free packs (20 with Season 2 in the pool); Rare 24 days; Epic 45; Legendary 142; Mythic 284. This is why every persona's first max in §7 is a Common: copies of rarer characters take longer than any other clock.
 
 ### The football opening (the showpiece)
-1. A ball drops in at the *lowest* possible tier (brown leather; Prime Time packs start at chrome). **Tap it.**
-2. Every tap is either a **crack** (light leaks out, screen shakes, tension music rises, crowd swells) or a **tier upgrade** (flash + shockwave + new colour: leather → chrome → crystal → gold → holographic; rarity ladder fills at the top). The last tap **pops** it.
-3. Taps needed: Common 2–3 · Rare 4–5 · Epic 5–6 · Legendary 7–8 · Mythic 8–9, so a long sequence *is itself a tell* and the player can feel it getting hotter.
-4. **Epic** gets a spotlight entrance. **Legendary & Mythic** get a **tunnel walkout**: strobing perspective tunnel, silhouette marches toward camera with a footstep-synced thud, rim-light strobes, lightning (Mythic cycles rainbow), the crowd erupts, flash, colour reveal, name slams in letter-by-letter, pyro fountains, confetti, then the ability card.
-5. The outcome is rolled *before* the animation and the ball only ever rises toward it (no fake near-misses).
+Unchanged: a ball you tap; every tap cracks it or upgrades its tier (leather → chrome → crystal → gold → holographic); Epic gets an entrance; **Legendary and Mythic get a full tunnel walkout** (the Count's is in the screenshot below). The outcome is rolled before the animation; no fake near-misses.
 
 ---
 
-## 7. Football (Retro Bowl-style, 3–4 minutes)
+## 7. How long does a first full max take? (the pacing simulation)
 
-- **Format:** 4 × 45 s quarters on a game clock that only runs on live plays (+3 s run-off), sudden-death overtime, kickoffs, punts, field goals (timing meter), extra point or go for 2.
-- **Offense:** pick *Quick Pass / Deep Shot / Run* (4th down: Punt / Field Goal / Go for it). **Tap a receiver to throw** (QB leads him; scatter depends on QB skill, pressure and distance). After the catch, **drag to steer, tap to juke**. Drag during the drop-back to **scramble**.
-- **Defense:** call *Blitz / Balanced / Deep Shell* (the rival's tendency is shown); **drag to steer the green-arrow defender, tap to dive-tackle or bat the ball**, tap another defender to switch.
-- **Abilities** appear as chips only when relevant to the side on the field (e.g. Gus/Dale on defense, Biff/Pete/Mayor on offense).
-- **AI:** both teams share one physics/steering core: OL/DL engagement timers decide pocket time, man/zone coverage with reaction lag, AI runners read gaps and juke, rival quirks (blitz rate, pass bias).
-- **Difficulty ladder:** 8 rival towns rated 38 → 91 vs your Team Power; the map shows *Easy/Fair/Hard/Brutal* before you commit Hype.
+> **Method.** `tools/pace.js` loads the **real** `data.js`, `seasons/*.js`, `events.js` and `state.js` into a VM with a fake clock and plays them day by day as five personas, calling the same functions the UI calls (collect, open packs, level up, rank up, awaken, signature, craft, speed up, play Game Days, event Game Days, story chapters, claim event rewards). Match outcomes come from a logistic model **fitted to 138 cells of real bot matches** (`tools/calib.js` plays the actual football engine at uniform roster levels vs every rival: 6 games per cell, full and partial rosters; 12 characters' worth for Season 1, 16 for Season 2). A first max means one character at Level 50, Rank 5, awakened, Signature 5. Day 1 is the first day.
+
+| Persona | How they play | Days to first max (24 players each) |
+|---|---|---|
+| **Casual** | 3–4 days a week, 1 check-in, 3 games, spreads upgrades (50% on 3 mains) | **263** (min 223, max 295) |
+| **Average** | 5 days a week, 2 check-ins/day, 5 games (40% events), 70% on 3 mains | **~101** (S1 + events: mean 102, median 101, min 90, max 121 · with Season 2 bought on day 7: mean 101, min 93, max 108) |
+| **Hardcore** | 7 days a week, 4 check-ins, 12 games (60% events), 85% on 2 mains | **47–51** (S1 + events: mean 51, min 48 · with Season 2: mean 47, min 46) |
+| **Theoretical optimal** | every 3 hours, 30 games a day, 100% on 1 main, all events and chapters, no money | **46** (min 46, max 46) |
+| **Big spender** | optimal **plus** $360 in 46 days (the $49.99 Barrel weekly), Season 2 on day 1, third crew, every speed-up, packs for copies | **46** (min 46, max 46) |
+
+**The floor is the time gate.** With the Veteran-Day gate switched off (ablation, same code, `--nogate`):
+
+| Persona | with gate | **gate off** |
+|---|---|---|
+| Casual | 263 | 261 (resources, not time, were the limit) |
+| Average | 102 | 102 (same) |
+| Hardcore | 51 | **31** (min 28) |
+| Theoretical optimal | 46 | **17** (min 16) |
+| Big spender | 46 | **16** (min 13) |
+
+So the gate costs the average player **nothing** (they are resource-bound for ~100 days; the 46-day gate is long since open) and removes **29–33 days** from exactly the players who would otherwise out-pace the design, paying or not. Prices alone would have let a spender finish in 13 days.
+
+**Attacking the floor (`tools/floor.js`).** The save is given *infinite* Bucks, Snacks, Hype, gear, copies and Nuggets, every speed-up is bought, and every legal action is tried every 3 hours. With 40 Game Days a day, with 200 a day, and with 1 a day, **the first Rank 5 and the first full max arrive on day 47**, and no character's Veteran Days ever exceed the town's Practice Days. (Day 46 is reachable by playing in the morning; the sim stamped in the evening.)
+
+**Sensitivity.** The average persona moves from 101 to 103 days if every rival were 6 rating points tougher, and to 101 if 6 points easier: the result is driven by costs and income, not by the win model.
+
+**Honest read.** This is a model of five *stated* behaviours, not a measured population. "Average" is defined as above; a more spendthrift average player would be faster. What the simulation does establish is structural: the 46-day floor holds for any behaviour (proved by construction and attacked in `floor.js`), the average persona lands at ~100 days, and the gap between them is the time gate.
+
+![pacing](docs/pacing.png)
+
+### Tuning knobs (all data)
+`ECON.mastery` (the gate days), `ECON.levelCost`, `ECON.rankUp`, `ECON.stadium`, `ECON.capHours`, `rivalReward`, `ECON.eventStampCap`, `EVENT_TRACK`. Live-service studios cut and re-cut timers for years after launch (see references); every number a live designer would want to change lives in one data table.
 
 ---
 
-## 8. Monetization
+## 8. Seasons: a season is one data file
 
-### Principles (the "Fair-Play Pledge" shown in the store)
-1. **No pay-to-win.** PvE only: there is no ranked PvP or leaderboard that ranks purchased power. Every character is obtainable from free packs; a $0 player and a $100 player have the *same* ceiling.
-2. **Never sell skips of hard missions or games.** Speed-ups only shorten *construction/training timers*. A Game Day can't be bought out, and Hype refills are not sold.
-3. **Paid = time or looks.** Time (speed-ups, 3rd crew, packs in a hurry) and cosmetics (skins).
-4. **Odds always published**, pity timers on every high-end pack, no loot boxes sold with real money directly (Nuggets → packs only).
-5. **Content packs are fully enjoyable without spending:** new characters/seasons are free-unlockable by playing the previous season; paying unlocks them *early*, never exclusively.
+```
+src/seasons.js        the registry: SEASONS, buildSeasonIndex(), Season 1 (free) + its story
+src/seasons/s2.js     SEASON 2: cast (registerChars), rivals, story, theme, price, perks, art
+src/seasons/s3.js     SEASON 3: announced, released:false (store shows "Coming soon")
+```
+A season object: `{ id, num, n, sub, free, released, usd, accent, icon, tagline, cast[], rivals[], story:{title,intro[],chapters[]}, theme:{id,field,floodlights}, annexPlots, welcome:{pack,nug,odds}, perks[], art(kit) }`. **Everything else derives from it:** the Play tab, the ladder, the store page, the Packs pool and the Premiere Pack, the roster, the town's extra lots, the night skin, the story reader, the odds screens.
+
+**Proof, not a promise.** `tools/test_s3.js` builds the game with one extra **data-only file** (`tools/fixtures/s3_demo.js`: 2 characters, 3 rivals, a 3-chapter story, a beach field, a price, art) and checks, with zero engine or UI changes: it appears in the Store and on the Play tabs, its store page lists its cast, buying it unlocks it and grants its Premiere Pack, its two annex lots open, its ladder renders, its Premiere Pack draws from its cast only, its characters join the main pool, show up on the Team screen and as buildings, a match against its rival runs on its own field theme, and beating its first rival opens chapter 1 (+Nuggets) and the next rival. **All pass.**
+
+### Season 1: Heights League (free forever)
+8 towns, 12 characters, the 8-part "Heights Comeback" story (Mudflap's chickens to the Golden Gravy Boat), a reward in each chapter.
+
+### Season 2: The Night Shift ($6.99, one-time, **not** sold for Nuggets)
+- **Story, 8 parts** (prologue + one chapter per town): the clock strikes twenty-five, the Night League wants a game, and the Night Shift crew (Nancy, Tilly, Boo, the Count) lead the Heights through seven towns of sleepwalkers, dockworkers, owls, snack cake, overtime ghosts and rocket ghouls to **Eternal Noon**, where Mayor Sunny Dayz wants to ban night games. The finale is played at dawn under the floodlights. Each chapter pays 8–12 Nuggets (first read).
+- **Ladder:** Snooze Junction 62 · Port Nocturne 70 · Hootenholler 78 · Moonpie Mesa 86 · Graveyard Shiftington 95 · Cape Coffinaveral 104 · **Eternal Noon 112**. The finale is built for a fully maxed team: our bot with every character at Level 50 / Rank 5 (no awakenings, no signatures) wins it **about half the time** (8 matches, margin −1.6), and at Level 40 it loses by a dozen points; a human steering well, with awakened abilities, should do better.
+- **Reskin:** the town goes Night Shift (moon, stars, lit lamps, glowing windows, floodlit stadium, a night field in every Night League match); a sun/moon button toggles it back.
+- **Annex:** 4 extra building lots at the bottom of the town for the new crew. They accept only that season's characters, so they never stand in for Stadium lots.
+- **Premiere Pack** with purchase: a guaranteed Night Shift pull (Rare 45 / Epic 35 / Legendary 20) plus 100 Nuggets.
+- **Store page:** hero, price, what's inside, the full cast with mechanics, the ladder, the story, the reskin, the Fair-Play promise.
+
+### Season 3: The Long Weekend
+Announced in the Store ("Coming soon"), one data file away.
+
+---
+
+## 9. The monthly event: one fixed calendar, every year
+
+Each calendar month **always** hosts the same event, **every year**, on the game clock (`Save.now()`), so **Settings → Skip 1 day / 1 week / Jump to next month / Event calendar → Preview** shows any month. Each event is a goofy-rules Game Day mode + a look + a reward track + a town prize. `EVENTS[m].rules` is interpreted generically by the match engine.
+
+| Month | Event | The goofy rule | Look (field · glyphs · hats) | Town prize |
+|---|---|---|---|---|
+| **Jan** | **Yawn Bowl** | Players randomly doze off (1.6 s), both teams. Coffee cups wake and speed up whoever grabs them. | night blue · 💤✨ · nightcaps | Giant Pillow |
+| **Feb** | **Cupid Bowl** | Passes home in (60% less scatter). Candy hearts on the field: every 3rd heart you grab = +3. | pink · 💗🌹 · 💘 | Heart Balloon Arch |
+| **Mar** | **Pot o' Gold Bowl** | Gold coins: +1 point to whoever grabs one. Mud patches slow you 50%. | green · 🍀🌈 · 🍀 | Rainbow Pot |
+| **Apr** | **Prank Bowl** | A **new random prank every quarter**: Ice Rink, Turbo, Moon Gravity or Big Heads. | purple · 🎈🎉 · 🤡 | Rubber Chicken Fountain |
+| **May** | **Bee Bowl** | A bee swarm chases the ball carrier of either team; a sting stuns 1 s. | meadow · 🌸🌼 · 🐝 | Beehive Tower |
+| **Jun** | **Beach Ball Bowl** | A wind gust each play shoves everyone and the pass sideways. Sand slows 10%. | sand · ☀️🌊 · 😎 | Sandcastle |
+| **Jul** | **Boom Bowl** | 3 firecrackers a play, 1.8 s fuse, blast stuns 1.2 s. **TDs are worth 7.** | night sky · 🎆⭐ · 🎩 | Fireworks Launcher |
+| **Aug** | **Sprinkler Bowl** | Two sprinklers sweep the field; a splash slips you. Ice cream = speed boost. | lime · 💧🌈 · 🍦 | Lawn Sprinkler |
+| **Sep** | **Hayride Bowl** | Four solid hay bales a play; hit one and you stumble. | harvest · 🍂🍁 · 🌾 | Hay Bale Pyramid |
+| **Oct** | **Trick-or-Treat Bowl** | **Before each of your drives, pick 1 of 3 mystery candy bags**: 70% treat (+10 yd and a 1st down / team +20% speed / the clock frozen), 30% trick (−5 yd / −8 s). | dark purple · 🦇👻 · 🎃 | Jack-o'-Lantern Pile |
+| **Nov** | **Turkey Bowl** | 20% of tackles **fumble**; anyone nearby can pounce. Pies give a free shrug-off. | brown · 🍂🥧 · 🦃 | Cornucopia |
+| **Dec** | **Snow Day Bowl** *(live today)* | Everyone **skids** on the snow. Two presents drop every play: cocoa (speed), snowball (freezes the nearest rival), coal (slows you). | snow white · ❄️ · 🎅 | Snowman Family |
+
+![events](docs/events.png)
+
+**Event structure (the same every month, so the economy is easy to reason about):**
+- **An event Game Day** costs 8 Hype and pits you against an all-star squad whose rating scales to your team (`0.9 × Team Power ÷ 10`), so it is fair at every level. It pays 900 Bucks + 600 Snacks (30% on a loss), refunds 4 Hype on a win, **counts as a Practice Day**, counts toward missions and the free-pack win meter.
+- **Stamps:** one per win, **4 per day at most**. Milestones at **3 / 8 / 15 / 25 / 40 / 60**: 15 Nuggets · 5,000 Snacks · a Game Day Pack · 6 Mouthguards · 40 Nuggets · a Prime Time Pack + the month's town prize. (15 active days to finish; a casual player gets about half.)
+- **The prize** is permanent and returns to your town every year in its own month. Rewards re-open each year.
+- **Nothing is lost:** when a month ends, every earned-but-unclaimed milestone is delivered automatically (a bug found in playtest, see §11).
+- **Surfaces:** a live event pill and falling glyphs over the town, a Play tab with the rule, countdown, stamp track and prize, a "the event year" calendar, a once-a-month "is live" toast.
+
+---
+
+## 10. Football
+
+Retro Bowl-style, 3–4 minutes: 4 × 45 s quarters, kickoffs, punts, field goals with a timing meter, extra point or 2. Tap a receiver to throw; after the catch drag to steer, tap to juke; on defense call Blitz/Balanced/Shell, drag to steer, tap to dive. Both teams share one physics/steering core. Difficulty: rated rival towns vs Team Power.
+
+**Season-2 mechanics in the engine** (all asserted by `tools/test_s2.js`): Air Horn arms pre-snap and stuns DL/LB for the signature time (safeties too when awakened, +15% Tilly speed); Lullaby Shot flies a syringe (0.35 s), the carrier turns drowsy (slow, 0.8 s) and then sleeps (stun, tackled at 99%); Spectral Timing flickers on a 1.8 s clock and decides the throw at the moment you tap; Bat Trick is a 4th-down card that moves the ball N yards (or scores), once per half; Compound Interest pays 3, 4, 5, 6, 6.
+
+**Rules from events** are a small generic kit (accel multiplier, items with effects, delayed blasts, solid obstacles, wandering hazards, wind, fumbles, pre-drive bags, per-quarter pranks, sleepy, scoring tweaks), so a new event is data.
+
+---
+
+## 11. Monetization
+
+### The Fair-Play Pledge (shown in the Store)
+1. **Season 1 is free, forever.** Later seasons are **paid content packs: bought once, yours for good, never rented.**
+2. **No pay-to-win.** PvE only; there is no ranked mode that ranks purchased power. **Inside any season you own, every character is earnable from free packs.**
+3. **Time is never for sale.** Veteran Days, Game Days and Hype cannot be bought or skipped. Speed-ups only shorten build timers.
+4. **Odds always published,** with pity timers on every pack.
+
+*(The v1 rule "content packs unlock free after you clear Season 1" is gone: a paid season is paid. What stayed is that **nothing you buy gives you power over anyone else**, and that the free player's ceiling inside what they own is the same as the paying player's.)*
 
 ### Store catalog (checkout is a **demo**: no real money moves)
-| Item | Price | Free-path equivalent |
+| Item | Price | Notes |
 |---|---|---|
-| **Rookie Bundle** (one-time): 250 Nuggets + 1 Prime Time Pack + Gilded Biff skin | $2.99 | ≈ 5 days of daily Nuggets |
-| **Content Pack: Season 2, The Night Shift** *(3 new characters, 6 night-league rivals, floodlight stadium skin)* | $4.99 or 1,500 Nuggets | ≈ 30 days of daily Nuggets, or **free** by clearing Heights League |
-| **Nuggets**: Pocketful 100 / Gift Bag 550 (+10%) / Bucket 1,200 (+20%) / Barrel 6,500 | $0.99 / $4.99 / $9.99 / $49.99 | |
-| **Skins** (Gilded, Neon Night, Old Timey; same stats/abilities): 90 / 120 / 160 / 220 / 300 Nuggets by rarity, featured Skin of the Day | Nuggets | cosmetic |
-| **Speed-ups**: tap any timer; 1 Nugget per 8 min | Nuggets | time only |
-| **Third Crew** (permanent) | 600 Nuggets | ≈ 12 days |
-| **Prime Time / Game Day Pack** | 250 / 90 Nuggets | free Game Day Packs ≈ 4.4/day |
+| **Season 2: The Night Shift** | **$6.99** | one-time; 4 characters, 7 towns, 8-part story, night reskin, Premiere Pack + 100 Nuggets. Not purchasable with Nuggets. |
+| Season 3: The Long Weekend | **$6.99** (announced) | "Coming soon" |
+| **Rookie Bundle** (one-time) | $2.99 | 250 Nuggets + 1 Prime Time Pack + Gilded Biff skin |
+| **Nuggets** | $0.99 / $4.99 / $9.99 / $49.99 | 100 / 550 / 1,200 / 6,500 |
+| Skins | 90–300 Nuggets | cosmetic only (featured Skin of the Day, from seasons you own) |
+| Speed-ups | 1 Nugget per 8 min | build timers only |
+| Third crew | 600 Nuggets | permanent |
 
-### Why players would still pay (without hurting the free path)
-- **Impatience:** a 24 h rank-up costs 180 Nuggets; the free path makes the same upgrade 1 day later.
-- **Expression:** goofy skins for characters you love; walkouts you want to see again.
-- **Collection velocity:** Prime Time Packs (best odds) are the "I want my Legendary this week" button, but pity guarantees the free player gets there too.
-- **Support & early access:** content packs as pre-orders.
+### Why players would pay (without hurting the free path)
+- **A new season is new content** (a story, characters, a ladder, a look): the product is *more game*, not *less friction*.
+- **Impatience** (speed-ups, packs in a hurry) is real but **cannot reach the long gate**; the simulation shows a $360 spender finishing at day 46, the same as perfect free play.
+- **Expression** (skins, walkouts, the night look).
 
 ### Illustrative revenue model (assumptions, not measured)
-10,000 DAU × 3% payer conversion × ~$12 monthly ARPPU ≈ **$3.6K/month** from 300 payers, plus Season launches. Levers: starter bundle conversion, daily featured skin, seasonal content pack at launch. KPIs to watch: D1/D7/D30 retention, packs opened per DAU (target 3–5), % of players who finish the tutorial *and* a walkout, free-to-paid timing.
-
-### Roadmap beyond the slice (not built)
-Season 2 (Night Shift: nurse-LB that puts the carrier to sleep, a vampire-accountant K, a "ghost" TE), asynchronous *friend towns* with power-normalised matchmaking, rotating skin shop, league seasons with rewards, cloud save.
+10,000 DAU × 3% payer conversion × ~$12 ARPPU ≈ $3.6K/month, plus **a $6.99 season attach rate** (assume 8–15% of DAU at launch) and an event-month spike. KPIs: D1/D7/D30, Practice-Day streak distribution, packs per DAU (3–5), event participation, season attach rate, % of players who reach Veteran Day 46.
 
 ---
 
-## 9. Tech & how this was built
+## 12. Migration
 
-- **Stack:** vanilla JS + Canvas 2D + CSS, **one self-contained HTML file** (~380 KB, fonts embedded). Runs offline.
-- **Art:** 100% procedural SVG (characters, 12 buildings × 5 ranks, 5 stadium tiers, icons, balls). Skins are palette transforms of the same SVG.
-- **Audio:** 100% WebAudio synthesis (crowd noise, whistle, hits, rarity stingers, adaptive music). Haptics on Android.
-- **Mobile-first:** 100dvh layout, safe areas, touch/pointer input, scroll-physics town, tested 360×640 → 1440×900.
-- **Save:** localStorage, offline production, timers use a game clock (the demo "Skip 4 hours" tool shifts it).
-- **Tools:** `tools/build.js` (bundle), `tools/econ.js` (economy + pack Monte Carlo).
-
-Run locally: open `index.html`. Settings → **Pitch / Judge tools** has demo shortcuts (force a Legendary/Mythic walkout, add packs/Nuggets, skip time, unlock all rivals).
+Existing saves load in place (same key). `tools/migrate.js` builds a lived-in save with the **original release build** (6 characters with levels/ranks/awakening/signature/skins, two running rank-ups, 37 games, a Season 2 "reservation", the starter bundle), loads it in the new build and checks: version 1→2; every character and every upgrade survived; running crew jobs kept; resources kept; practice days credited from games played (about 4 games a day, up to 30); the demo's Season 2 "reservation" became ownership and its holder gets the Premiere Pack; plots grew; no console errors; every screen, season page, calendar and character sheet renders; a bot match runs on the migrated save and stamps a Practice Day; a migrated Rank-4 character with 9 Veteran Days keeps its rank but is held at the 46-day gate for Rank 5 (**the gate applies to the future, never to the past**); reloading the migrated save is stable (idempotent); and a corrupt save falls back to a clean new game. **All pass.**
 
 ---
 
-## 10. Playtest log: three passes
+## 13. References on live-service pacing (what was used and what it changed)
 
-Every pass was run at phone size (390×844 @2×, touch + mouse input through the real UI) with the console watched for errors, then fixed and re-tested. Tools live in `tools/` (headless-Chrome harness, bot sim, economy sim).
+- **Timers are the pacing mechanism, and long ones feel restrictive** — "3 tips for better pacing" ([issuu](https://issuu.com/mobilefree2play/docs/3_tips_for_better_pacing)), [Mobile Free to Play: grinding sucks](https://mobilefreetoplay.com/tag/pacing/page/2): multi-hour timers "can feel very restricting"; daily, weekly and monthly cycles work better. *Applied:* the unskippable gate is a **daily habit with no streak loss** (Practice Days), not a 46-day countdown; speed-ups stay for the short timers.
+- **Upgrade systems and the sense of progress** — [Udonis, progression systems](https://www.blog.udonis.co/mobile-marketing/mobile-games/progression-systems): tying progress to upgrade level makes grinding the loop; if free players find the wait unreachable they churn. *Applied:* the average player sits at ~100 days, not 300; casual players are helped by longer storage windows (4–12 h).
+- **Event cadence follows the calendar** — [Meta, planning seasonal in-game events](https://developers.meta.com/horizon/blog/planning-seasonal-in-game-events/), [Gamerefinery on seasonal events](https://gamerefinery.com/drive-up-your-revenues-with-seasonal-events), [Essential Live Ops calendar](https://medium.com/@r_valeev/essential-live-ops-calendar-key-dates-and-art-for-f2p-games-fc750e10790c): events every 2–4 weeks, aligned to holidays, without back-to-back high-value offers that undermine the economy. *Applied:* one event per month, a fixed calendar so players can predict it, identical reward shape every month, prizes that are cosmetic.
+- **Don't saturate the calendar** — [Where in-game events go wrong](https://www.juegostudio.com/blog/where-in-game-events-go-wrong): *Applied:* a monthly rhythm layered on seasons, not a stream of overlapping limited-time offers.
+- **Studios keep re-tuning timers** — Supercell's repeated upgrade-time cuts ([Dec 2023 cost and time reductions](https://supercell.com/en/games/clashofclans/blog/news/cost-and-time-reductions-december-2023/), [Newsweek on the TH12 timer cuts](https://www.newsweek.com/entertainment/video-games/clash-clans-th12-balance-update-cuts-game-timers-996117)). *Applied:* the gate is one data table (`ECON.mastery`), and the simulation shows what moving it does to every persona before it ships.
+- **Why people play for years** — [Game Developer, exploring motivation](https://www.gamedeveloper.com/business/exploring-motivation-why-people-play-games-for-years): goals at multiple horizons. *Applied:* minutes (a Game Day), days (a Practice Day, the event stamps), weeks (a ladder, the event prize), months (Veteran Day 46, a season), years (new seasons, a calendar that repeats).
+- One reference argues players should not fully *see* the time they need. We chose the opposite, on purpose: **the gate is shown plainly** ("Veteran Days 12 / 46"), because a game that sells honesty (the Fair-Play Pledge) can't hide its own clock.
 
-### Pass 1: does the core loop run, and does it read on a phone?
-*Played:* a full new-player run (title → Biff's intro → collect → scripted first pack → Terry's building drops → first match → victory → level-up), forced pack openings at every rarity including a **Mythic and a Legendary walkout**, ~15 bot matches, one complete match through real touch input, and every screen at 360×640, 390×844, 412×915 and 1440×900.
+---
+
+## 14. Tech & tools
+
+- **Stack:** vanilla JS + Canvas 2D + CSS, **one self-contained HTML file** (~496 KB, fonts embedded). Offline-capable. **Art:** 100% procedural SVG (characters, buildings, stadium + night variant, icons, event props). **Audio:** WebAudio synthesis. Mobile-first (100dvh, safe areas, touch).
+- **Save:** localStorage, version 2, in-place migration, game clock with a monotonic high-water mark.
+- **Tools (`tools/`)**
+
+| Tool | What it does |
+|---|---|
+| `build.js` | bundle (also `--extra=file.js --out=x.html` to build with an extra data-only season) |
+| `pace.js` | the five-persona pacing simulator on the real game code (`--nogate`, `--wshift=`, `--s2=`) |
+| `calib.js` | plays real bot matches in headless Chrome to fit the win model |
+| `floor.js` | attacks the 46-day floor with infinite resources |
+| `econ.js` | pack Monte Carlo, reward tables, costs |
+| `migrate.js` | v1 → v2 save migration test against the original build |
+| `test_s2.js` | asserts each Season 2 mechanic in a live match |
+| `test_s3.js` + `fixtures/s3_demo.js` | proves "Season 3 is just data" |
+| `calendar.js` | the 12-month calendar, rollover, year-over-year, clock-back |
+| `matches.js` | bot matches: S2 abilities and all 12 event modes |
+| `play.js`, `tour.js`, `tour2.js`, `fbshots.js`, `collage.js` | real-tap playthrough + layout linter, screenshot tours |
+| `monkey.js` | random-tap "break it" |
+| `career.js` | a headless-Chrome bot that plays the real game for N days |
+
+Run locally: open `index.html`. **Settings → Pitch / Judge tools:** force a Legendary/Mythic walkout, +packs/Nuggets, **Skip 4 hours / 1 day / 1 week, Jump to next month, Event calendar (Preview any month), Back to real time**, unlock all rivals.
+
+---
+
+## 15. Playtest log: six passes
+
+Passes 1–3 are the original slice (see the v1 notes in git history: `Playtest passes 1-3`). v2 added three more, each at phone size (390×844 @2×, plus 360×640 and 412×915) with the console watched.
+
+### Pass 4: build it, tour it, bot it
+*Ran:* a visual tour of every new screen (season page, premiere walkout, 16-character roster, four character sheets, night town, story reader, calendar); bot matches in the 3 Season 2 ladder towns and all 12 event modes; per-mechanic assertions (`test_s2.js`).
 
 | Found | Fixed |
 |---|---|
-| Resource pills clipped big numbers ("10.0M"); two idle "Crew free" chips wasted the HUD | smaller icons, compact crew chip, K/M formatter |
-| Walkout name text overflowed and overlapped ("MAYOR DALTON BOONDOGGLE") | type size scales with name length |
-| Football sprites too small to read | ~25% bigger, heroes ringed in rarity colour |
-| Games ended 0–0 into overtime: runners started 5 yd deep and were tackled behind the line, man coverage had zero reaction lag | back moved up, earlier handoff, longer run blocks, AI runner ignores blocked defenders, coverage lag |
-| Formation stayed where the last play ended during quarter/kickoff banners and hid under the controls | formations reset at transitions, camera anchors raised, snap on big jumps |
-| Ability chips: labels clipped by the round mask, 8 chips cluttered the bar | labels moved below; only chips relevant to the side on the field; hidden during kicks/decrees |
-| Result card score layout broken; the Kick-Off bar covered the nav so you could not leave the League screen | rebuilt layout, bar lifted above the nav |
-| Tutorial's forced first pack overrode the demo "force Legendary" cheat | cheats win |
-| **Economy:** late income (35K Bucks/day) dwarfed costs, so resources would stop mattering | flatter production curve, steeper rank/stadium costs, 8 h free-pack timer, win meter 4 |
+| The Count's ability text printed a literal `{sig}` (only the first placeholder was replaced) | all placeholders replaced |
+| Season 1 characters **spilled into the Night Shift annex** when Stadium lots were closed, standing in rows above "STADIUM Lv4" locks and bypassing the lot gate | annex lots take only their own season's cast |
+| Tag chips overflowed on the character sheet ("Common RB · Running Back / Lv / Rank / The Night Shift") | chips wrap |
+| **Nancy's Lullaby Shot never landed** in the test (0.45 s + 1.1 s fuse vs 1.5–2 s runs), and Visiting Hours' 3.6-yd cloud never touched anyone | 0.35 s + 0.8 s; 6-yd cloud |
+| Cupid Bowl 89–21 and Pot o' Gold 68–33 in bot games (item scoring too generous) | 2 hearts/play, +3 per third heart; 3 coins/play |
+| Reward table showed "2×T4, 2×T4" | duplicate gear lines merged |
+| Prime Time Monte Carlo said "4,000 packs" for S1+S2 (Prime has no Commons, Tilly can't be pulled there) | the sim only counts reachable characters |
+| **Economy:** the first simulation had *every* persona, even the casual one, at first max by ~day 65; the optimal and spender in ~16 days | retuned (see §7) |
 
-### Pass 2: is it delightful, and does it hold up?
-*Added:* confetti + toast on Grand Openings and rank-ups, first-play hints (tap / drag / dive), touchdown catch-phrases, danger "!" over unblocked pass rushers, HUD scrim, building catch-phrases, reduced-motion support, favicon/manifest.
-*Played:* traced whole drives play by play, a 32-game randomised-roster bot sweep, a 41-effect audio smoke test, reload/offline-production checks, a **mid-pack reload** (the pull survives and the scene resumes).
+### Pass 5: real taps, a layout linter, migration, calendar, Season 3
+*Ran:* a human-style playthrough with **real taps** (fresh save → Store → Season 2 page → demo checkout → Premiere Pack → Team → Night League ladder → story → event Game Day → result → night town → Settings) at three phone sizes with a **layout linter** (off-screen, clipped text, tiny tap targets); the migration test; the calendar test; the Season 3 proof.
 
 | Found | Fixed |
 |---|---|
-| **Incomplete passes never advanced the down** (trace showed `3&5 inc │ 3&5 inc │ 3&5`): a player could throw until someone was open | an incompletion burns a down like any play; Rewind prompts on it |
-| **Juke cooldown only ticked inside the bot**, so a human could juke once per carry | cooldowns tick for every player |
-| Four starter buildings fired "Grand Opening" toasts on first load | only pulled characters get an opening |
-| Level-5 stadium tucked under the HUD; its label collided with collect bubbles | top padding + label moved; building labels shortened |
-| iOS Safari risks | `roundRect` fallback, `dvh` fallback, audio unlocked on first tap, suspended when hidden |
-| Field-goal and punt screens still showed ability chips over the hint | chips refresh on every phase change |
-| Opponent offense too passive (runs +0.5 yd) so rivals never threatened | AI runners juke; rating ladder nudged |
+| The event pill and the theme toggle did not appear after the tutorial ended until the next town render | re-rendered on tutorial completion |
+| The win model was fitted on 4-hero rosters and **understated full rosters** | re-fitted on 138 cells of partial and full rosters |
+| "Skin of the Day" could feature a character from a season you don't own | restricted to owned seasons |
+| Team screen gave non-owners no hint of Season 2 | season teaser cards |
+| The Stadium modal ignored the night skin | night stadium in the modal |
+| Finishing the day's first Game Day gave no feedback about the time gate | "Practice Day N stamped" toast + a Practice Day panel in Missions |
+| The "Season 3 is just data" claim was untested | `test_s3.js`; this forced the season files into `src/seasons/*.js` with `buildSeasonIndex()` and art that travels with the data |
 
-### Pass 3: break it
-*Ran:* a **14-day free-path career bot** through the real game code (3 check-ins/day: collect, claim free packs, open, auto-upgrade, play bot matches), 12 per-ability assertions (twin clone, pizza lure, hot-route drag, lateral, sack → rewind, all 5 decree cards, puddle + dog), 14 progression/store assertions (rank-up → speed-up → awaken → signature → skin → stadium → lineup → bundle checkout → crew → missions), 32 randomised-roster and 9 full-cast bot matches, and the live public URL.
+### Pass 6: break it
+*Ran:* 5 monkey runs (≈9 minutes of random taps on every control, random canvas touches in matches, random time-travel), the **floor attack** with infinite resources, and the real-game **career bot** for 10 days (3 check-ins a day, 9 games a day: 90 games, 87 wins, 0 errors).
 
 | Found | Fixed |
 |---|---|
-| **Speed-up closed the character sheet** (the job-done event re-rendered it before the click handler looked at where it was) | context captured first; the sheet refreshes in place |
-| Walkout name vanished the moment the info panel appeared | name stays with the panel |
-| Two 404s on the public URL (favicon/touch icon) | inline icons + manifest |
-| Judge tooling gap: no way to demo the Mythic quickly | Settings → Pitch / Judge tools (force Legendary/Mythic/Epic, +packs, +Nuggets, skip time, unlock rivals) |
-| **Career bot v1 exposed a broken economy:** by day 6 Snacks hit the 160K cap (every character max-level in a week, nothing else to spend on), Hype piled up unused, Tier-2 gear starved (3-5 in stock) while Tier-5 flooded to 60 (T4 surplus crafted upward), five characters were stuck at Rank 2 and the rest were Rank 5 with Stadium 4 by day 14 | steeper late level costs (cheap early, 63.7K Snacks to Lv50), rank-up Bucks ×1.6, Stadium ×1.5, every win drops its main gear tier **plus the two below it**, no T5 faucet from matches, Hype cost rises 10 → 31 with rival strength |
+| **A month ending threw away unclaimed event rewards** (the track is keyed by month) | every earned-but-unclaimed milestone is delivered at rollover, with a toast; tested (`calendar.js`) |
+| The monkey spent most of its time in dead ends (no progress) | the monkey now favors progress actions; 5 seeds, **0 console errors** |
+| A phone clock set back could re-trigger a day | the game clock has a persisted high-water mark; tested |
+| Career bot, day 10: Bucks pile up (118K) while every character waits for Veteran Day 16 to go to Rank 4 | **intended**: it is the gate working; the HUD explains it, and levels/stadium/packs still progress |
 
-**Career bot, before vs after the rebalance (14 days, 3 check-ins/day, 9 games/day, auto-upgrade, free path only):**
+**Career bot, before vs after the v2 economy (10 days, 3 check-ins, 9 games a day, auto-upgrade, free path):** v1 had 11 characters at Rank 4 by day 14; v2 has 10 characters at Rank 3, Stadium 3 and level 30 by day 10 (the day-16 gate is next), still winning 97% of its games.
 
-| | v1 (before) | v2 (after) |
-|---|---|---|
-| Snack stock on day 12 | 160,000 (capped, nothing to spend it on) | 1,328 (Snacks are the binding resource) |
-| Gear on day 14 (T1/T2/T3/T4/T5) | 16 / 4 / 15 / 14 / **60** | 16 / 15 / 15 / 16 / 72 (T5 needed ≈ 50 in total, so no longer a gate) |
-| Roster ranks on day 14 | five at Rank 5, five stuck at Rank 2 | eleven at Rank 4, one at 3 |
-| Stadium / max level | 4 / 50 by day 7 | 4 / 40 on day 14 |
-| Characters / Legendaries / Mythic | 10 / 1 / no | 12 / 2 / yes (lucky pulls: pity guarantees apply) |
-| Rival league | all 8 cleared day 4, 23/24 stars | all 8 cleared day 5, **24/24 stars on day 8** |
-| Bot win rate | 87% (110/126) | 83% (104/126) |
-| Soft-locks / exceptions | none | none |
+---
 
-Reading it honestly: an *optimising bot that plays 9 games a day* clears the 8-town Season-1 league in about a week. That is intended: it is exactly when **Season 2 unlocks free** (the "Content Pack" pre-order only buys it early), and the long tail (rank-ups cost ~90K Bucks per character, 177K for the Stadium, five gear tiers) keeps upgrading as the loop for months.
-
-
-## 11. Honest limitations
-- Season 2 is a storefront and design, not content; checkout is simulated; no networking/PvP; sound is synthesized (no recorded commentary); tuned by bot simulation plus hands-on play, not by a live population.
-- The human feel of football AI (esp. run defense) will need live telemetry; ratings are data-driven constants for exactly that reason.
+## 16. Honest limitations
+- The pacing numbers are a **simulation of five stated personas**, not a measured population; "average" is a definition. The structural claims (the floor, the ablation) don't depend on it; the ~100-day average does.
+- A web build with no server **can't verify the clock**: a player who moves their phone clock *forward* can mint Practice Days. The monotonic high-water mark stops going backwards; real enforcement needs server time (cheap to add, and PvE-only means it only affects one's own save).
+- Checkout is simulated; there is no networking, PvP or cloud save.
+- Rare high-rarity copy economics (Legendary 142 days of free packs for 10 copies of one character, Mythic 284) mean a first max is almost always a Common or Rare unless a player spends or is lucky. That is the design, and why the Common-weighted personas all max a Common.
+- The football AI is tuned by bot sweeps plus hands-on play, not a live population; rival ratings are data so they can be tuned.
+- Season 2 ships four characters, not five: the pool has no Mythic.

@@ -10,13 +10,19 @@ const FB = (() => {
 
   /* ================= lifecycle ================= */
   async function start(ri, cb, opt = {}){
-    const rv = RIVALS[ri], s = S();
+    const s = S(), ev = opt.event || null;
+    let rv = typeof ri === 'object' && ri ? ri : typeof ri === 'string' ? RIVAL_BY_ID[ri] : RIVALS[ri];
     const rr = $('#phone').getBoundingClientRect(); W = rr.width; H = rr.height; DPR = Math.min(2, window.devicePixelRatio || 1);
     cv = $('#mc'); cv.width = W*DPR; cv.height = H*DPR; g = cv.getContext('2d'); g.setTransform(DPR,0,0,DPR,0,0); PX = W / (FW + MG*2);
     const pw = SLOTS.map(sl => s.lineup[sl] ? Save.charPower(s.lineup[sl]) : Save.rookie), avg = pw.reduce((a,b) => a+b, 0)/pw.length;
-    G = { ri, rv, cb, opt, bot:!!opt.bot, speed:opt.speed || 1, t:0, score:[0,0], q:1, qt:QT, poss:0, los:35, down:1, toGo:10, fdY:45, phase:'intro', timers:[], play:null, pops:[], parts:[], shake:0, slow:1, slowT:0, camY:35, camS:H*.6, stats:{ turn:0, td:0, sacks:0, ints:0 }, fill:Math.max(36, Math.round(avg*.86 + 3)), joy:null, heroes:{}, sit:{ biff:0 }, flus:0, drive:{ stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }, half:{ 1:0, 2:0 }, rewound:false, tax:false, fifth:false, ot:false, otN:0, over:false, firstPlay:true, hints:{} };
+    if(ev){ /* an event Game Day: the rival is an all-star squad that scales to your team, so the event is fair at any level */
+      const base = Math.round(Save.teamPower()/10*EVENT_GAME.ratio);
+      rv = { id:'ev_'+ev.id, name:ev.n.replace(' Bowl','') + ' All-Stars', team:ev.n.replace(' Bowl','') + 'ers', rating:clamp(base, 38, 112), col:[ev.c, '#ffffff'], pass:.55, blitz:.2, season:'ev', idx:0, tier:4, event:true };
+    }
+    const theme = ev ? ev.look : (SEASON[rv.season] && SEASON[rv.season].theme) || null;
+    G = { ri:rv, rv, ev, R:ev ? ev.rules : {}, look:ev ? ev.look : null, field:(theme && theme.field) || null, floods:!!(theme && theme.floodlights), cb, opt, bot:!!opt.bot, speed:opt.speed || 1, t:0, score:[0,0], q:1, qt:QT, poss:0, los:35, down:1, toGo:10, fdY:45, phase:'intro', timers:[], play:null, pops:[], parts:[], shake:0, slow:1, slowT:0, camY:35, camS:H*.6, stats:{ turn:0, td:0, sacks:0, ints:0 }, fill:Math.max(36, Math.round(avg*.86 + 3)), joy:null, heroes:{}, sit:{ biff:0 }, flus:0, drive:{ stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }, half:{ 1:0, 2:0 }, rewound:false, tax:false, fifth:false, ot:false, otN:0, over:false, firstPlay:true, hints:{}, fgN:[0,0], evx:{ bagPoss:null, hearts:[0,0], prank:null }, accM:1, spdM:1, gravM:1, bigHead:1 };
     G.heroes = {}; for(const sl of SLOTS){ const c = s.lineup[sl]; if(c){ G.heroes[sl] = c; heads[c] = await Art.img(Art.head(c, s.chars[c].skin)); } }
-    buildAbilities();
+    buildAbilities(); if(G.R.prank) evQuarter();
     wrap.classList.add('on'); $('#nav').style.display = 'none'; $('#hud').style.display = 'none'; hud.innerHTML = hudHTML();
     $('#mpause').onclick = pauseMenu; bindInput();
     Snd.music('match'); G.phase = 'intro'; showBanner('KICKOFF!', `vs ${rv.team}`, 1.6); Snd.play('whistle');
@@ -29,18 +35,21 @@ const FB = (() => {
   function endMatch(forfeit){
     if(G.over) return; G.over = true; G.phase = 'over';
     const me = G.score[0], op = G.score[1], win = forfeit ? false : me > op;
-    const out = forfeit ? Save.matchDone(G.ri, { me:0, opp:99, td:0 }) : Save.matchDone(G.ri, { me, opp:op, td:G.stats.td, turnovers:G.stats.turn });
+    let out;
+    if(G.ev){ out = Save.evtDone(win); out.ev = G.ev; out.rv = G.rv; }
+    else out = forfeit ? Save.matchDone(G.rv, { me:0, opp:99, td:0 }) : Save.matchDone(G.rv, { me, opp:op, td:G.stats.td, turnovers:G.stats.turn });
     if(G.opt.bot){ const cb = G.cb; finishUI(); cb && cb(out); return; }
     Snd.play(win ? 'td' : 'boo'); if(win) Snd.roar(1);
-    const rw = out.rw, st = out.stars;
+    const rw = out.rw || { bucks:out.bucks, snacks:out.snacks, gear:[] }, st = out.stars || 0;
     const items = [`${ic('bucks',24)}${fmtN(rw.bucks)}`, `${ic('snacks',24)}${fmtN(rw.snacks)}`].concat(out.win ? [`${ic('hype',24)}${ECON.winHypeRefund}`] : []).concat(rw.gear.map(([t,q]) => `${ic('gear'+(t+1),24)}×${q}`));
     if(out.nuggets) items.push(`${ic('nuggets',24)}${out.nuggets}`);
+    if(G.ev){ const E = Save.evS(); var evLine = out.stamp ? `<div class="tag" style="background:${G.ev.c};font-size:13px;height:26px;padding:0 12px">${G.ev.icon} EVENT STAMP +1 · ${E.st} total</div>` : `<div class="mut">${out.win ? 'Daily stamp limit reached: ' + ECON.eventStampCap + ' per day. Come back tomorrow!' : 'Win to earn an event stamp.'}</div>`; }
     const box = UI.el(`<div class="resultbox"><div class="rcard"><div class="big" style="color:${out.win?'#ffd23a':out.draw?'#fff':'#ff8aa0'}">${out.win ? 'VICTORY!' : out.draw ? 'DRAW' : 'DEFEAT'}</div>
       <div class="score"><div style="text-align:center"><small>HAIL MARY</small><span style="color:#2f7be0">${me}</span></div><span style="font-size:24px;color:#a898c0">–</span><div style="text-align:center"><small>${G.rv.team.toUpperCase()}</small><span style="color:#e0304f">${op}</span></div></div>
-      <div class="row" style="justify-content:center;gap:4px">${[1,2,3].map(n => ic(n <= st ? 'star' : 'starOff', 40)).join('')}</div>
-      <div class="mut" style="margin-top:2px">${out.win ? (st === 3 ? 'FLAWLESS! Win by 8+ and allow 7 or less.' : st === 2 ? 'Strong win! Margin 8+ or hold them to 7.' : 'A win is a win. Go for margin 8+ or hold them to 7 for more stars.') : 'Upgrade your team and run it back.'}</div>
+      ${G.ev ? '' : `<div class="row" style="justify-content:center;gap:4px">${[1,2,3].map(n => ic(n <= st ? 'star' : 'starOff', 40)).join('')}</div>`}
+      <div class="mut" style="margin-top:2px">${G.ev ? '' : out.win ? (st === 3 ? 'FLAWLESS! Win by 8+ and allow 7 or less.' : st === 2 ? 'Strong win! Margin 8+ or hold them to 7.' : 'A win is a win. Go for margin 8+ or hold them to 7 for more stars.') : 'Upgrade your team and run it back.'}</div>
       <div class="rews">${items.map(x => `<div class="rew">${x}</div>`).join('')}</div>
-      ${out.pack ? `<div class="tag" style="background:#e0781a;font-size:13px;height:24px;padding:0 12px">${ic('packs',18)} WIN METER: FREE GAME DAY PACK!</div>` : ''}
+      ${G.ev ? evLine : ''}${out.pack ? `<div class="tag" style="background:#e0781a;font-size:13px;height:24px;padding:0 12px">${ic('packs',18)} WIN METER: FREE GAME DAY PACK!</div>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn grow lg" id="mdone">${out.win ? 'AWESOME' : 'CONTINUE'}</button></div></div></div>`);
     hud.appendChild(box);
     $('#mdone').onclick = () => { Snd.play('tap'); const cb = G.cb; finishUI(); cb && cb(out); };
@@ -68,7 +77,12 @@ const FB = (() => {
     if(has('wanda') && aw('wanda')) add('wanda', 'stop', 'live', 'stop', 'STOP!', { uses:1 });
     if(has('doc')){ add('doc', 'rewind', 'post', 'rewind', 'Rewind', { uses:1 }); if(aw('doc')) add('doc', 'slow', 'live', 'slow', 'Slow-mo', {}); }
     if(has('mayor')) add('mayor', 'mayor', 'pre', 'gavel', 'Decree', { uses:aw('mayor') ? 2 : 1, half:true });
+    /* Season 2: The Night Shift */
+    if(has('tilly')) add('tilly', 'horn', 'pre', 'horn', 'Air Horn');
+    if(has('nancy')) add('nancy', 'nancy', 'live', 'syringe', 'Lullaby');
+    if(has('count')) add('count', 'bat', 'special', 'bat', 'Bat Trick', { uses:aw('count') ? 2 : 1, half:true });
   }
+  const batYards = () => CH.count.sig.vals[G.sg('count')];
   const abOf = id => G.ab.find(a => a.id === id);
   function abReady(a){
     const P = G.play, ph = G.phase;
@@ -76,6 +90,9 @@ const FB = (() => {
     switch(a.id){
       case 'biff': return ph === 'precall' && G.poss === 0 && G.sit.biff === 0;
       case 'mayor': return ph === 'precall' && G.poss === 0 && !G.ot;
+      case 'horn': return ph === 'precall' && G.poss === 0 && !G.pat;
+      case 'nancy': return ph === 'live' && G.poss === 1 && P && P.carrier && !P.over && !P.syr;
+      case 'bat': return ph === 'precall' && G.poss === 0 && !G.ot && !G.pat && G.down === 4 && G.toGo <= batYards();
       case 'gus': case 'dale': return ph === 'live' && G.poss === 1 && P && P.carrier && !P.over;
       case 'pete': return ph === 'live' && G.poss === 0 && P && P.pass && !P.over && !P.pizza;
       case 'stop': return ph === 'live' && G.poss === 0 && P && P.pass && !P.thrown && !P.over && !G.drive.stopUsed;
@@ -110,6 +127,10 @@ const FB = (() => {
       case 'slow': G.slowT = 2; G.slow = .55; a.cd = 3; Snd.play('rewind'); popAt(G.camY && P.carrier ? P.carrier.x : 15, P.carrier ? P.carrier.y : G.los, 'BORROWED TIME', '#8ad8ff'); say(); break;
       case 'rewind': doRewind(); say(); break;
       case 'mayor': openDecree(); return;
+      case 'horn': a.armed = !a.armed; Snd.play('ability'); popAt(G.los, 15, a.armed ? 'HORN ARMED!' : 'disarmed', '#ffd23a'); updChips(); return;
+      case 'nancy': {
+        const c = P.carrier, src = P.ents.find(e => e.cid === 'nancy') || P.ents.filter(e => e.team === 0 && e.role === 'LB')[0] || P.qb;
+        P.syr = { x:src.x, y:src.y, c, t:0 }; a.cd = CH.nancy.ab.cd; Snd.play('bark'); popAt(src.x, src.y + 2, 'LULLABY SHOT!', '#7af0c0'); say(); break; }
     }
     a.used = true; updChips();
   }
@@ -122,6 +143,7 @@ const FB = (() => {
   function setDown(down, toGo){ const d = dir(); G.down = down; const g2 = yToGoal(); G.toGo = Math.min(toGo, Math.max(1, Math.round(g2))); G.fdY = G.los + d*G.toGo; G.goalToGo = G.toGo >= g2 - .5; }
   function precall(){
     if(G.over) return; G.phase = 'precall'; G.play = null; G.joy = null;
+    if(G.R.bags){ if(G.poss === 0 && !G.pat && G.evx.bagPoss !== 0){ G.evx.bagPoss = 0; setUpFormation(); updHUD(); return openBags(); } if(G.poss === 1) G.evx.bagPoss = 1; }
     setUpFormation(); updHUD();
     G.snapShot = { poss:G.poss, los:G.los, down:G.down, toGo:G.toGo, fdY:G.fdY, score:G.score.slice(), q:G.q, qt:G.qt, sit:{...G.sit}, flus:G.flus, drive:{...G.drive}, ab:G.ab.map(a => ({ cd:a.cd, uses:a.uses, armed:a.armed })), tax:G.tax };
     G.abHint = null;
@@ -135,7 +157,8 @@ const FB = (() => {
     if(G.pat){ row.innerHTML = card('patk', 'KICK', '+1 point, safe', 'football', 'green') + card('pat2', 'GO FOR 2', 'Run it in from the 3', 'juke', 'red'); return; }
     if(G.down === 4 && !G.ot){
       const fgD = gl + 17, range = fgRange();
-      row.innerHTML = card('punt', 'PUNT', 'Flip the field', 'football', 'blue') + (fgD <= range ? card('fg', 'FIELD GOAL', `${Math.round(fgD)} yd kick`, 'candy', 'green') : '') + card('quick', 'GO FOR IT', `${G.toGo} to go`, 'juke', 'red'); return;
+      const bat = abOf('bat'), batOK = bat && abReady(bat);
+      row.innerHTML = (batOK ? card('bat', 'BAT TRICK', `+${batYards()} yd, sure first down`, 'bat', 'purple') : card('punt', 'PUNT', 'Flip the field', 'football', 'blue')) + (fgD <= range ? card('fg', 'FIELD GOAL', `${Math.round(fgD)} yd kick`, 'candy', 'green') : '') + card('quick', 'GO FOR IT', `${G.toGo} to go`, 'juke', 'red'); if(batOK) hint('The Count can turn into a BAT: a sure first down!'); return;
     }
     const last = G.q === 4 && G.qt < 10 && G.score[0] < G.score[1] && gl > 28;
     row.innerHTML = card('quick', 'QUICK PASS', 'Short routes, safer', 'lateral') + card('deep', 'DEEP SHOT', 'Boom or bust', 'route', 'red') + (last ? card('deep', 'HAIL MARY', 'One last prayer', 'star', 'blue') : card('run', 'RUN', 'Hand off. Steer!', 'juke', 'green'));
@@ -149,6 +172,7 @@ const FB = (() => {
   function choose(id){
     if(G.phase !== 'precall') return; Snd.unlock();
     $('#callrow').innerHTML = ''; hint('');
+    if(id === 'bat') return doBat();
     if(id === 'punt') return doPunt(G.poss);
     if(id === 'fg') return doFG(G.poss);
     if(id === 'patk') return doPAT(true);
@@ -217,6 +241,13 @@ const FB = (() => {
     const biff = abOf('biff');
     if(biff && biff.armed && kind === 'run' && P.rb.cid === 'biff'){ P.rb.shrug = CH.biff.sig.vals[G.sg('biff')]; P.biffUsed = true; biff.armed = false; popAt(P.rb.x, P.rb.y, 'PROTEIN RUSH!', '#ffd23a'); Snd.play('ability'); }
     if(off === 0 && P.rb.cid === 'biff' && G.drive.biffSurge) P.rb.boost = 99;
+    if(off === 0 && G.drive.rush) E.filter(e => e.team === 0).forEach(e => { e.boost = 99; });
+    const horn = abOf('horn');
+    if(horn && horn.armed && off === 0){ const T = CH.tilly.sig.vals[G.sg('tilly')], aw = G.aw('tilly');
+      E.filter(e => e.team === df && ['DL','LB'].includes(e.role)).forEach(e => { e.stun = Math.max(e.stun, T); e.horn = 1; });
+      if(aw){ E.filter(e => e.team === df && e.role === 'S').forEach(e => { e.stun = Math.max(e.stun, T/2); }); const tl = E.find(e => e.cid === 'tilly'); if(tl) tl.boost = 4; }
+      horn.armed = false; horn.cd = CH.tilly.ab.cd + 1; popAt(15, los + d*2, 'HOOOONK!!', '#ffd23a'); Snd.play('stop'); shake(12); }
+    if(G.ev) evSpawn(P);
     if(off === 0 && G.flus > 0 && false){}
     /* blitzers */
     const rush = E.filter(e => e.team === df && e.role === 'DL'); P.rushers = rush.slice();
@@ -238,7 +269,14 @@ const FB = (() => {
     if(!P.snapT){ P.snapT = 1; }
     const t = P.t, d = P.d, E = P.ents, off = P.off, df = P.df;
     if(!G.drive.freeze && !G.ot || G.ot) { if(!G.drive.freeze) G.qt -= dt; }
-    for(const e of E){ e.stun = Math.max(0, e.stun - dt); e.frozen = Math.max(0, e.frozen - dt); e.evade = Math.max(0, e.evade - dt); e.boost = e.boost > 0 && e.boost < 50 ? e.boost - dt : e.boost; e.tkCd = Math.max(0, e.tkCd - dt); e.jukeCd = Math.max(0, (e.jukeCd||0) - dt); e.noJuke = Math.max(0, (e.noJuke||0) - dt); if(e.lureT > 0){ e.lureT -= dt; if(e.lureT <= 0) e.lure = null; } e.slow = Math.min(1, e.slow + dt*1.2); }
+    for(const e of E){ e.stun = Math.max(0, e.stun - dt); e.frozen = Math.max(0, e.frozen - dt); e.evade = Math.max(0, e.evade - dt); e.boost = e.boost > 0 && e.boost < 50 ? e.boost - dt : e.boost; e.tkCd = Math.max(0, e.tkCd - dt); e.jukeCd = Math.max(0, (e.jukeCd||0) - dt); e.noJuke = Math.max(0, (e.noJuke||0) - dt); if(e.lureT > 0){ e.lureT -= dt; if(e.lureT <= 0) e.lure = null; } e.slow = Math.min(1, e.slow + dt*1.2);
+      if(e.asleep > 0) e.asleep = Math.max(0, e.asleep - dt);
+      if(e.drowsy > 0){ e.drowsy -= dt; e.slow = Math.min(e.slow, .55); if(e.drowsy <= 0){ const sl = CH.nancy.sig.vals[G.sg('nancy')]; e.stun = Math.max(e.stun, sl); e.asleep = sl; popAt(e.x, e.y + 2, 'ZZZZZ...', '#bfa8ff'); Snd.play('rewind');
+        if(G.aw('nancy')) for(const o of E) if(o.team === e.team && o !== e && D(o, e) < 6) o.dozeT = 2.5; } }
+      if(e.dozeT > 0){ e.dozeT -= dt; e.slow = Math.min(e.slow, .55); }
+      if(e.slowT > 0){ e.slowT -= dt; e.slow = Math.min(e.slow, .5); } }
+    if(P.syr){ P.syr.t += dt; const c = P.syr.c; if(P.syr.t > .35){ if(c && !P.over){ c.drowsy = .8; popAt(c.x, c.y + 2, 'DROWSY...', '#7af0c0'); Snd.play('bark'); } P.syr = null; } }
+    if(G.ev) evStep(P, dt);
     /* puddles */
     for(const pd of P.puddles){ pd.life -= dt; for(const e of E){ if(e.team === P.off && !pd.who.includes(e) && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r){ pd.who.push(e); if(pd.slow){ e.slowPd = pd; } else { e.stun = Math.max(e.stun, 1.1); e.slow = .25; popAt(e.x, e.y, 'WHOA!', '#6ed0ff'); Snd.play('slide'); } } if(e.slowPd === pd && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r) e.slow = Math.min(e.slow, .65); } }
     P.puddles = P.puddles.filter(p => p.life > 0);
@@ -288,8 +326,8 @@ const FB = (() => {
     if(e.frozen > 0 || e.stun > 0){ e.vx *= .85; e.vy *= .85; return; }
     const dx = tx - e.x, dy = ty - e.y, dist = Math.hypot(dx, dy) || 1;
     const bo = e.boost ? (e.boost > 50 ? 1.15 : 1.2) : 1;
-    const sp = e.sp * mul * e.slow * bo * (e.lure && e.team !== G.play.off ? 1.0 : 1) * Math.min(1, dist*2.2 + .25);
-    const k = 1 - Math.exp(-accel*dt); e.vx += (dx/dist*sp - e.vx)*k; e.vy += (dy/dist*sp - e.vy)*k;
+    const sp = e.sp * mul * e.slow * bo * G.spdM * (G.R.sand || 1) * (e.lure && e.team !== G.play.off ? 1.0 : 1) * Math.min(1, dist*2.2 + .25);
+    const k = 1 - Math.exp(-accel*dt*G.accM*(G.R.acc || 1)); e.vx += (dx/dist*sp - e.vx)*k; e.vy += (dy/dist*sp - e.vy)*k;
     e.x += e.vx*dt; e.y += e.vy*dt; if(Math.abs(e.vx)+Math.abs(e.vy) > .3) e.face = e.vy >= 0 ? 1 : -1;
   }
   function followRoute(e, dt){
@@ -429,15 +467,21 @@ const FB = (() => {
     if(!near.length) return;
     for(const e of near){
       e.tkCd = .3;
-      if(c.evade > 0){ popAt(c.x, c.y, 'JUKED!', '#ffffff'); e.stun = .6; continue; }
+      if(c.evade > 0){ popAt(c.x, c.y, c.cid === 'boo' ? 'PHASED!' : 'JUKED!', c.cid === 'boo' ? '#c9b8ff' : '#ffffff'); e.stun = .6; continue; }
       if(c.shrug > 0){ c.shrug--; e.stun = .8; e.vx = e.vy = 0; popAt(c.x, c.y + 1, 'SHRUGGED OFF!', '#ffd23a'); Snd.play('hit', 1); shake(8); c.slow = .8; slowMo(.35, .3); continue; }
       const boost = e.dive > 0 ? .22 : 0, gang = Math.min(.18, (near.length - 1)*.09);
       const p = clamp(.74 + (e.st.skl + e.st.pwr*.5 - c.st.skl - c.st.pwr*.5)*.0035 + boost + gang, .4, .96);
-      if(Math.random() < p){ e.diveHit = true; return tackled(e, c); }
+      if(Math.random() < (c.asleep > 0 ? .99 : p)){ e.diveHit = true; return tackled(e, c); }
       e.stun = .55; c.slow = .5; popAt(c.x, c.y + 1, 'BROKE FREE!', '#9bff9b'); Snd.play('hit', .7);
     }
   }
   function tackled(by, c){
+    if(G.R.fumble && Math.random() < G.R.fumble && !G.play.pat){
+      const near = G.play.ents.filter(e => e.role !== 'OL' && D(e, c) < 3.2); const wts = near.map(e => e.team === c.team ? 1 : 1.6); let r = Math.random()*wts.reduce((a, b) => a + b, 0), rec = near[0];
+      near.forEach((e, i) => { r -= wts[i]; if(r <= 0 && rec === near[0] && i >= 0) rec = e; });
+      if(rec && rec.team !== c.team){ G.stats.turn += c.team === 0 ? 1 : 0; popAt(c.x, c.y + 2, 'BUTTERFINGERS!', '#ff9a4a'); Snd.play('big'); shake(12); return endPlay({ type:'fumble', x:c.x, y:c.y, recover:rec }); }
+      popAt(c.x, c.y + 2, 'FUMBLE... RECOVERED!', '#ffd23a');
+    }
     const big = Math.abs(c.vx) + Math.abs(c.vy) > 9 || by.dive > 0;
     Snd.play(big ? 'big' : 'hit', 1); shake(big ? 14 : 7); slowMo(.45, .28);
     for(let i = 0; i < 8; i++) G.parts.push({ x:c.x, y:c.y, vx:rnd(-6,6), vy:rnd(-6,6), life:.5, col:'#fff', s:3 });
@@ -460,10 +504,12 @@ const FB = (() => {
     const press = P.rushers.filter(r => !r.eng && r.stun <= 0 && r.team === P.df).reduce((m, r) => Math.min(m, D(r, qb)), 99);
     let sc = clamp((100 - qb.st.skl)/100*2.1, .15, 2) * (1 + dist/35) * (press < 3.2 ? 1.5 : 1);
     if(P.off === 0 && G.has('terry')) sc *= 1 - CH.terry.sig.vals[G.sg('terry')]/100;
+    if(G.R.homing) sc *= 1 - G.R.homing;
     if(P.off === 0 && G.flus > 0) {}
     if(P.off === 1 && G.flus > 0) sc *= 1.9;
     const a = Math.random()*Math.PI*2, r = Math.random()*sc;
-    P.ball = { sx:qb.x, sy:qb.y, tx:clamp(tp.x + Math.cos(a)*r, .3, 29.7), ty:tp.y + Math.sin(a)*r, t:0, ft, target:rec, peak:1.8 + dist*.1, done:false, x:qb.x, y:qb.y, z:1.6 };
+    const ftw = ft*G.gravM, wind = P.wind ? P.wind*ftw*.55 : 0;
+    P.ball = { sx:qb.x, sy:qb.y, tx:clamp(tp.x + Math.cos(a)*r + wind, .3, 29.7), ty:tp.y + Math.sin(a)*r, t:0, ft:ftw, target:rec, peak:1.8 + dist*.1*G.gravM, done:false, x:qb.x, y:qb.y, z:1.6, ghost: rec.cid === 'boo' && !booSolid() };
     Snd.play('throw'); if(rec.team === 0 && ft > .9 && !G.bot) slowMo(.7, .4);
   }
   function stepBall(dt){
@@ -477,7 +523,8 @@ const FB = (() => {
     const defs = P.ents.filter(e => e.team === df && e.stun <= 0 && e.frozen <= 0 && D(e, land) < 2.4).sort((a,b2) => D(a,land) - D(b2,land));
     const dd = defs[0] ? D(defs[0], land) : 99;
     let out;
-    if(recD > 2.6){ out = (dd < 1.5 && Math.random() < .3) ? 'int' : 'inc'; }
+    if(rec.cid === 'boo' && recD <= 2.6){ out = b.ghost ? 'phase' : 'catch'; }
+    else if(recD > 2.6){ out = (dd < 1.5 && Math.random() < .3) ? 'int' : 'inc'; }
     else {
       const dRec = D(rec, defs[0] || { x:999, y:999 });
       if(!defs.length || dRec > 2.2){ const pd = clamp(.06 - (rec.st.skl - 40)*.0006, .01, .1) + (recD > 1.6 ? .08 : 0); out = Math.random() < pd ? 'drop' : 'catch'; }
@@ -491,6 +538,7 @@ const FB = (() => {
     }
     if(out === 'catch'){
       P.carrier = rec; rec.carrying = true; rec.route = []; P.caught = true; rec.free = true; Snd.play('catch'); popAt(rec.x, rec.y + 1.5, rec.hero ? 'CAUGHT!' : 'CATCH', '#fff');
+      if(rec.cid === 'boo' && G.aw('boo')){ rec.evade = 1.6; popAt(rec.x, rec.y + 3, 'POLTERGEIST!', '#c9b8ff'); }
       slowMo(.5, .22);
       if(off === 0 && !G.opt.bot){ if(G.has('timmy') && !G.hints.lat){ G.hints.lat = 1; hint('Timmy says: TAP a teammate to LATERAL the ball!'); after(3.4, () => hint('')); } else if(rec.cid === 'twins' && G.aw('twins') && !G.hints.swap){ G.hints.swap = 1; hint('TAP to SWITCHEROO with your twin!'); after(3.4, () => hint('')); } }
     } else if(out === 'int'){
@@ -501,7 +549,7 @@ const FB = (() => {
       G.drive.freeze = false;
       slowMo(.4, .4);
     } else {
-      endPlay({ type:'inc', x:rec.x, y:rec.y }); popAt(land.x, land.y, out === 'drop' ? 'DROPPED!' : 'INCOMPLETE', '#ffb0b0'); Snd.play('incomplete');
+      endPlay({ type:'inc', x:rec.x, y:rec.y }); popAt(land.x, land.y, out === 'phase' ? 'THROUGH THE GHOST!' : out === 'drop' ? 'DROPPED!' : 'INCOMPLETE', out === 'phase' ? '#c9b8ff' : '#ffb0b0'); Snd.play('incomplete');
     }
   }
   function lateral(to){
@@ -538,7 +586,7 @@ const FB = (() => {
   }
   function doTD(team, c){
     const P = G.play; if(P.over) return; Snd.play('td'); Snd.roar(team === 0 ? 1 : .5); shake(16);
-    const pts = team === 0 && G.tax ? 8 : 6; if(team === 0 && G.tax){ G.tax = false; }
+    const pts = team === 0 && G.tax ? 8 : (G.R.tdPts || 6); if(team === 0 && G.tax){ G.tax = false; }
     if(G.pat2){ G.score[team] += 2; G.pat2 = false; endPlay({ type:'pat2', x:c.x, y:c.y, good:true }); return; }
     G.score[team] += pts; G.stats.td += team === 0 ? 1 : 0; if(team === 0 && c.hero && !G.bot){ const ch = CH[c.cid]; UI.toast(`<b>${ch.short}:</b> ${pick(ch.lines)}`, 'gold'); }
     for(let i = 0; i < 40; i++) G.parts.push({ x:c.x, y:c.y, vx:rnd(-12,12), vy:rnd(-4,14), life:1.2, col:pick(['#ffd23a','#fff','#ff5c8a','#62c8ff']), s:4, g:-10 });
@@ -639,8 +687,8 @@ const FB = (() => {
       if(!G.ot){ G.ot = true; G.otN = 1; G.qt = 60; G.q = 5; showBanner('OVERTIME!', 'Next score wins', 1.8); Snd.play('whistle'); G.poss = 0; G.los = 35; setDown(1, 10); updHUD(); return after(1.9, precall); }
       if(G.otN >= 2) return endMatch(); G.otN++; G.qt = 60; showBanner('2ND OVERTIME', 'Sudden death', 1.6); updHUD(); return after(1.7, precall);
     }
-    if(G.q === 2){ G.q = 3; G.qt = QT; G.half[2] = 0; for(const a of G.ab) if(a.half) a.uses = G.aw(a.cid) ? 2 : 1; showBanner('HALFTIME', `${G.score[0]} - ${G.score[1]}`, 1.8); Snd.play('whistle'); return after(1.9, () => kickoff(1)); }
-    G.q++; G.qt = QT; showBanner(`QUARTER ${G.q}`, `${G.score[0]} - ${G.score[1]}`, 1.4); Snd.play('whistle'); updHUD(); after(1.5, precall);
+    if(G.q === 2){ G.q = 3; G.qt = QT; G.half[2] = 0; for(const a of G.ab) if(a.half) a.uses = G.aw(a.cid) ? 2 : 1; showBanner('HALFTIME', `${G.score[0]} - ${G.score[1]}`, 1.8); Snd.play('whistle'); if(G.R.prank) evQuarter(); return after(1.9, () => kickoff(1)); }
+    G.q++; G.qt = QT; showBanner(`QUARTER ${G.q}`, `${G.score[0]} - ${G.score[1]}`, 1.4); Snd.play('whistle'); if(G.R.prank) evQuarter(); updHUD(); after(1.5, precall);
   }
 
   /* ---------- special teams ---------- */
@@ -666,7 +714,8 @@ const FB = (() => {
   function fgResult(team, dist, good, err){
     G.phase = 'special'; updChips(); $('#callrow').innerHTML = ''; hint(''); Snd.play('kick');
     const k = heroOf('K'), bonus = team === 0 && good && dist >= 45 && k && k.cid === 'dottie' && G.aw('dottie');
-    if(good){ const pts = bonus ? 4 : 3; G.score[team] += pts; showBanner(bonus ? 'FIELD GOAL! +4' : 'FIELD GOAL!', bonus ? 'Nana\'s Hip Replacement Hype!' : `${Math.round(dist)} yards`, 1.6, '#ffd23a'); Snd.play('fg'); Snd.roar(team === 0 ? .9 : .4); if(bonus) UI.toast('<b>Nana Dottie:</b> That was for the bingo girls!');
+    const comp = team === 0 && good && k && k.cid === 'count' && G.aw('count');
+    if(good){ const pts = comp ? 3 + Math.min(3, G.fgN[0]) : bonus ? 4 : 3; G.fgN[team]++; G.score[team] += pts; showBanner(comp ? `FIELD GOAL! +${pts}` : bonus ? 'FIELD GOAL! +4' : 'FIELD GOAL!', comp ? 'Compound Interest!' : bonus ? 'Nana\'s Hip Replacement Hype!' : `${Math.round(dist)} yards`, 1.6, '#ffd23a'); Snd.play('fg'); Snd.roar(team === 0 ? .9 : .4); if(bonus) UI.toast('<b>Nana Dottie:</b> That was for the bingo girls!');
       updHUD(); if(G.ot) return after(1.7, endMatch); after(1.8, () => kickoff(1 - team)); }
     else { showBanner('NO GOOD!', 'Wide of the posts', 1.4, '#ff8aa0'); Snd.play('boo'); G.poss = 1 - team; G.los = clamp(G.los, 20, 100); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; updHUD(); after(1.6, () => G.qt <= 0 ? quarterEnd() : precall()); }
   }
@@ -701,6 +750,115 @@ const FB = (() => {
     after(1.3, () => precall());
   }
 
+
+  /* ================= Season 2: Bat Trick ================= */
+  function doBat(){
+    const a = abOf('bat'), y = batYards(), d = dir(), togo = yToGoal(); a.uses--; G.phase = 'special'; updChips();
+    Snd.play('swap'); shake(10); UI.toast(`<b>The Count:</b> ${pick(CH.count.lines)}`); G.qt -= 4; G.stats.ab = G.stats.ab || {}; G.stats.ab.bat = (G.stats.ab.bat || 0) + 1;
+    G.parts.push(...Array.from({ length:26 }, () => ({ x:rnd(8, 22), y:G.los + d*rnd(0, 6), vx:rnd(-4, 4), vy:d*rnd(4, 14), life:1.1, col:pick(['#2a1030','#7a3a8a','#c9a0ff']), s:5, g:0 })));
+    if(y >= togo - .01){
+      const pts = G.tax ? 8 : (G.R.tdPts || 6); G.tax = false; G.score[0] += pts; G.stats.td++; Snd.play('td'); Snd.roar(1); updHUD();
+      showBanner('BAT TOUCHDOWN!', `+${pts} points. Untouchable.`, 1.8, '#c9a0ff');
+      return after(2, () => { G.pat = true; G.patTeam = 0; G.los = 98; G.poss = 0; setDown(1, 3); precallPat(); });
+    }
+    G.los = clamp(G.los + d*y, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false };
+    showBanner('BAT TRICK!', `+${y} yds · FIRST DOWN`, 1.6, '#c9a0ff'); Snd.play('cheer', .6); updHUD(); setUpFormation();
+    after(1.8, () => G.qt <= 0 ? quarterEnd() : precall());
+  }
+  /* Boo flickers: SOLID for sig% of every 1.8s cycle (measured from the snap) */
+  function booSolid(){ const P = G.play, frac = CH.boo.sig.vals[G.sg('boo')]/100, t = (P ? Math.max(0, P.t) : 0) + .35; return (t % 1.8)/1.8 < frac; }
+
+  /* ================= the monthly event modes (rules come from EVENTS[m].rules) ================= */
+  const PRANKS = [ { id:'ice', n:'ICE RINK', sub:'Everyone skids' }, { id:'turbo', n:'TURBO', sub:'Everyone is 25% faster' }, { id:'moon', n:'MOON GRAVITY', sub:'Passes float, hands are sticky' }, { id:'big', n:'BIG HEADS', sub:'Tackles are easier. Heads are huge.' } ];
+  function evQuarter(){
+    const pr = pick(PRANKS.filter(p => !G.evx.prank || p.id !== G.evx.prank.id)); G.evx.prank = pr;
+    G.accM = pr.id === 'ice' ? .45 : 1; G.spdM = pr.id === 'turbo' ? 1.25 : 1; G.gravM = pr.id === 'moon' ? 1.45 : 1; G.bigHead = pr.id === 'big' ? 1.7 : 1;
+    setTimeout(() => { if(G && !G.over) showBanner('PRANK: ' + pr.n, pr.sub, 2, '#ffd23a'); }, 1700);
+  }
+  function evSpawn(P){
+    const R = G.R, d = P.d, los = G.los; P.items = []; P.hz = []; P.wind = 0; P.sleepT = rnd(1.6, 3);
+    const rx = () => rnd(3, 27), ry = () => clamp(los + d*rnd(3, 22), 12, 108);
+    if(R.items) for(let i = 0; i < R.items.n; i++) P.items.push({ k:R.items.k, x:rx(), y:ry(), t:rnd(0, 3) });
+    if(R.mud) for(let i = 0; i < R.mud; i++) P.hz.push({ k:'mud', x:rx(), y:ry(), r:2.7 });
+    if(R.booms) for(let i = 0; i < R.booms; i++) P.hz.push({ k:'boom', x:rx(), y:ry(), r:2.5, fuse:1.1 + i*.55 + rnd(0, .5), max:2 });
+    if(R.hay) for(let i = 0; i < R.hay; i++) P.hz.push({ k:'hay', x:rnd(4, 26), y:ry(), r:1.05 });
+    if(R.sprinklers) for(let i = 0; i < R.sprinklers; i++) P.hz.push({ k:'spr', x:i ? 25 : 5, y:clamp(los + d*(9 + i*7), 12, 108), r:3, vx:(i ? -1 : 1)*rnd(4, 6) });
+    if(R.bees) P.hz.push({ k:'bee', x:Math.random() < .5 ? 3 : 27, y:clamp(los + d*14, 12, 108), r:1.8, vx:0, vy:0 });
+    if(R.wind){ P.wind = (Math.random() < .5 ? -1 : 1)*rnd(2.2, 3.8); popAt(15, los + d*5, P.wind > 0 ? 'GUST  >>>' : '<<<  GUST', '#9fe8ff'); }
+  }
+  function evPick(e, it){
+    const k = it.k, mine = e.team === 0; it.got = true; Snd.play('coin');
+    if(k === 'coffee'){ e.boost = 3.5; if(e.stun > 0){ e.stun = 0; e.sleepy = 0; } popAt(e.x, e.y + 2, 'JITTERS!', '#c98a4b'); }
+    else if(k === 'heart'){ G.evx.hearts[e.team]++; popAt(e.x, e.y + 2, 'HEART!', '#ff5a8a'); if(G.evx.hearts[e.team] % 3 === 0){ G.score[e.team] += 3; popAt(e.x, e.y + 4, '+3 CUPID!', '#ff5a8a'); Snd.play('sparkle'); updHUD(); } }
+    else if(k === 'coin'){ G.score[e.team] += 1; popAt(e.x, e.y + 2, '+1 GOLD!', '#ffd23a'); Snd.play('fg'); updHUD(); }
+    else if(k === 'icecream'){ e.boost = 4; popAt(e.x, e.y + 2, 'BRAIN FREEZE!', '#7ad8ff'); }
+    else if(k === 'pie'){ e.shrug = (e.shrug || 0) + 1; popAt(e.x, e.y + 2, 'PIE ARMOUR!', '#c0662a'); }
+    else if(k === 'present'){ const r = Math.random();
+      if(r < .5){ e.boost = 4; popAt(e.x, e.y + 2, 'HOT COCOA!', '#c98a4b'); }
+      else if(r < .8){ const foe = G.play.ents.filter(o => o.team !== e.team && o.role !== 'OL').sort((a, b) => D(a, e) - D(b, e))[0]; if(foe){ foe.stun = Math.max(foe.stun, 1); popAt(foe.x, foe.y + 2, 'SNOWBALL!', '#bfe8ff'); } }
+      else { e.slowT = 3; popAt(e.x, e.y + 2, 'COAL!', '#8a8a96'); } }
+  }
+  function evStep(P, dt){
+    const R = G.R, E = P.ents;
+    for(const it of P.items){ it.t += dt; if(it.got) continue; for(const e of E){ if(e.role === 'OL' || e.stun > 0 || e.frozen > 0) continue; if(D(e, it) < 1.35){ evPick(e, it); break; } } }
+    P.items = P.items.filter(i => !i.got);
+    for(const h of P.hz){
+      if(h.k === 'mud'){ for(const e of E) if(e.role !== 'OL' && Math.hypot(e.x - h.x, (e.y - h.y)*1.2) < h.r) e.slow = Math.min(e.slow, .5); }
+      else if(h.k === 'boom'){ h.fuse -= dt; if(h.fuse <= 0 && !h.gone){ h.gone = true; popAt(h.x, h.y + 1, 'BOOM!', '#ff4d4d'); Snd.play('big'); shake(9); for(const e of E){ if(e.role !== 'OL' && D(e, h) < h.r){ e.stun = Math.max(e.stun, 1.2); const dx = e.x - h.x, dy = e.y - h.y, dd = Math.hypot(dx, dy) || 1; e.x = clamp(e.x + dx/dd*1.2, .8, 29.2); e.y += dy/dd*1.2; } } for(let i = 0; i < 18; i++) G.parts.push({ x:h.x, y:h.y, vx:rnd(-9, 9), vy:rnd(-9, 9), life:.8, col:pick(['#ff4d4d','#ffd23a','#fff']), s:4, g:0 }); } }
+      else if(h.k === 'hay'){ for(const e of E){ if(e.role === 'OL') continue; const dx = e.x - h.x, dy = e.y - h.y, dd = Math.hypot(dx, dy); if(dd < h.r + .55){ const u = dd || 1; e.x = clamp(h.x + dx/u*(h.r + .6), .8, 29.2); e.y = h.y + dy/u*(h.r + .6); if(!(e.hayCd > 0)){ e.hayCd = 1.4; e.stun = Math.max(e.stun, .5); e.slow = .5; if(e.hero || e === P.carrier) popAt(e.x, e.y + 2, 'OOF! HAY!', '#e8c458'); } } } }
+      else if(h.k === 'spr'){ h.x += h.vx*dt; if(h.x < 3 || h.x > 27) h.vx *= -1; for(const e of E){ if(e.role === 'OL' || e.stun > 0 || (e.sprCd > 0)) continue; if(Math.hypot(e.x - h.x, (e.y - h.y)) < h.r){ e.sprCd = 1.8; e.stun = Math.max(e.stun, .8); e.slow = .3; popAt(e.x, e.y + 2, 'SPLASH!', '#6ad0ff'); Snd.play('slide'); } } }
+      else if(h.k === 'bee'){ const tg = P.carrier || P.qb; if(tg){ const dx = tg.x - h.x, dy = tg.y - h.y, dd = Math.hypot(dx, dy) || 1, sp = 3.4; h.vx += (dx/dd*sp - h.vx)*dt*3; h.vy += (dy/dd*sp - h.vy)*dt*3; h.x += h.vx*dt; h.y += h.vy*dt;
+        for(const e of E){ if(e.role === 'OL' || e.beeCd > 0) continue; if(Math.hypot(e.x - h.x, e.y - h.y) < h.r){ e.beeCd = 2.2; e.stun = Math.max(e.stun, 1); popAt(e.x, e.y + 2, 'BEE STING!', '#ffc21a'); Snd.play('hit', .6); h.x = clamp(h.x + (Math.random() < .5 ? -1 : 1)*5, 1, 29); } } } }
+    }
+    P.hz = P.hz.filter(h => !h.gone);
+    for(const e of E){ if(e.hayCd > 0) e.hayCd -= dt; if(e.sprCd > 0) e.sprCd -= dt; if(e.beeCd > 0) e.beeCd -= dt; if(e.sleepy > 0) e.sleepy -= dt; }
+    if(R.wind && P.wind) for(const e of E){ if(e.role !== 'OL' && !e.eng) e.x = clamp(e.x + P.wind*dt*.35, .8, 29.2); }
+    if(R.sleepy){ P.sleepT -= dt; if(P.sleepT <= 0){ P.sleepT = rnd(2.2, 4.2); const c = E.filter(e => e.role !== 'OL' && e.stun <= 0 && e !== P.carrier); const e = c[Math.floor(Math.random()*c.length)]; if(e){ e.stun = 1.6; e.sleepy = 1.6; popAt(e.x, e.y + 2, 'Zzz...', '#bfa8ff'); } } }
+  }
+  /* Trick-or-Treat: three mystery bags before every one of your drives */
+  const BAGS = [
+    { t:1, id:'bar',   n:'Full-Size Bar',  d:'+10 yards and a first down' },
+    { t:1, id:'rush',  n:'Sugar Rush',     d:'Your whole team is 20% faster this drive' },
+    { t:1, id:'time',  n:'Free Time',      d:'The clock is frozen this drive' },
+    { t:0, id:'apple', n:'Razor Apple',    d:'-5 yards. Ouch.' },
+    { t:0, id:'scare', n:'Jump Scare',     d:'-8 seconds. You screamed for a while.' },
+  ];
+  function openBags(){
+    const bags = [0, 1, 2].map(() => Math.random() < .7 ? pick(BAGS.filter(b => b.t)) : pick(BAGS.filter(b => !b.t)));
+    const finish = i => { const b = bags[i], d = dir(); G.phase = 'precall';
+      if(b.id === 'bar'){ G.los = clamp(G.los + d*10, 11, 109); setDown(1, 10); } if(b.id === 'rush'){ G.drive.rush = true; } if(b.id === 'time'){ G.drive.freeze = true; }
+      if(b.id === 'apple'){ G.los = clamp(G.los - d*5, 11, 109); setDown(G.down, Math.min(G.toGo + 5, 20)); } if(b.id === 'scare'){ G.qt = Math.max(1, G.qt - 8); }
+      showBanner((b.t ? 'TREAT! ' : 'TRICK! ') + b.n, b.d, 1.7, b.t ? '#ffd23a' : '#ff6a9a'); Snd.play(b.t ? 'sparkle' : 'boo'); setUpFormation(); updHUD(); after(1.8, () => { precall(); }); };
+    if(G.bot){ return after(.05, () => finish(Math.floor(Math.random()*3))); }
+    G.phase = 'decree'; Snd.play('decree');
+    const box = UI.el(`<div class="resultbox" id="bags"><div style="width:100%"><div class="lil" style="text-align:center;font-size:30px;color:#fff;-webkit-text-stroke:6px #2a1a33;paint-order:stroke fill;margin-bottom:6px">TRICK OR TREAT?</div><div class="mut" style="text-align:center;color:#ffe6c8;margin:0 0 12px">Pick a candy bag for this drive. No peeking.</div><div class="cards3">${bags.map((b, i) => `<div class="rule" data-bag="${i}" style="animation-delay:${i*.12}s"><span class="ri">🎃</span>Mystery bag<span>Tap to open</span></div>`).join('')}</div></div></div>`);
+    hud.appendChild(box);
+    $$('.rule', box).forEach(el => el.onclick = () => { const i = +el.dataset.bag; box.remove(); finish(i); });
+  }
+  /* look: weather glyphs, hats, field palette, items and hazards */
+  function evDrawUnder(P){
+    if(!P || !P.hz) return;
+    for(const h of P.hz){ const x = wx(h.x), y = wy(h.y);
+      if(h.k === 'mud'){ g.fillStyle = 'rgba(92,58,30,.78)'; g.beginPath(); g.ellipse(x, y, h.r*PX, h.r*PX*.7, 0, 0, 7); g.fill(); g.strokeStyle = '#2a1a33'; g.lineWidth = 2; g.stroke(); }
+      if(h.k === 'boom'){ const k = 1 - h.fuse/h.max, pul = 1 + Math.sin(G.t*(10 + k*20))*.1; g.strokeStyle = `rgba(255,60,60,${.3 + k*.6})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, h.r*PX*Math.min(1, .35 + k*.7), 0, 7); g.stroke(); g.save(); g.translate(x, y); g.scale(pul, pul); g.font = `${PX*1.6}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🧨', 0, 0); g.restore(); }
+      if(h.k === 'spr'){ g.fillStyle = 'rgba(110,208,255,.35)'; g.beginPath(); g.arc(x, y, h.r*PX, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for(let i = 0; i < 7; i++){ const a = G.t*5 + i*.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a)*h.r*PX, y + Math.sin(a)*h.r*PX*.8); g.stroke(); } g.fillStyle = '#6a6a82'; g.beginPath(); g.arc(x, y, PX*.5, 0, 7); g.fill(); g.stroke(); }
+      if(h.k === 'hay'){ g.fillStyle = '#e0b84a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 3; g.beginPath(); g.roundRect(x - PX*1.05, y - PX*.8, PX*2.1, PX*1.6, 6); g.fill(); g.stroke(); g.strokeStyle = '#a8791e'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - PX*.8, y - PX*.2); g.lineTo(x + PX*.8, y - PX*.2); g.moveTo(x - PX*.8, y + PX*.3); g.lineTo(x + PX*.8, y + PX*.3); g.stroke(); }
+    }
+  }
+  const ITEM_EMOJI = { coffee:'☕', heart:'💗', coin:'🪙', icecream:'🍦', pie:'🥧', present:'🎁' };
+  function evDrawOver(P){
+    if(!P || !P.items) return;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for(const it of P.items){ const x = wx(it.x), y = wy(it.y) - Math.abs(Math.sin(it.t*3))*6 - PX*.5; g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse(x, wy(it.y) + 2, PX*.9, PX*.45, 0, 0, 7); g.fill(); g.font = `${PX*1.5}px serif`; g.fillText(ITEM_EMOJI[it.k] || '?', x, y); }
+    for(const h of P.hz) if(h.k === 'bee'){ const x = wx(h.x), y = wy(h.y); for(let i = 0; i < 6; i++){ const a = G.t*7 + i*1.05; g.font = `${PX*1.0}px serif`; g.fillText('🐝', x + Math.cos(a)*PX*1.1, y + Math.sin(a*1.3)*PX*.9 - PX*.8); } }
+    if(P.wind){ g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `${PX*1.3}px 'Lilita One'`; g.fillText(P.wind > 0 ? 'wind  >>>' : '<<<  wind', W/2, H*.2); }
+  }
+  function evWeather(){
+    const L = G.look; if(!L || !L.parts) return; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = .75;
+    for(let i = 0; i < 16; i++){ const sp = 38 + (i*37 % 50), x = ((i*91.3 + Math.sin(G.t*.6 + i)*24) % (W + 40)), y = ((G.t*sp + i*61) % (H + 40)) - 20; g.font = `${12 + (i % 3)*5}px serif`; g.fillText(L.parts[i % L.parts.length], x, y); }
+    g.globalAlpha = 1;
+  }
+
   /* ================= effects & HUD ================= */
   function popAt(x, y, txt, col = '#fff'){ G.pops.push({ x, y, txt, col, t:0 }); }
   function shake(m){ G.shake = Math.max(G.shake, REDUCED ? m*.25 : m); }
@@ -724,7 +882,7 @@ const FB = (() => {
   }
   function updChips(){
     const row = $('#abrow'); if(!row) return;
-    const vis = a => { if(G.phase === 'kick' || G.phase === 'decree' || G.phase === 'intro' || G.phase === 'special') return false; if(a.id === 'rewind') return true; if(['gus','dale'].includes(a.id)) return G.poss === 1; if(['biff','pete','stop','mayor'].includes(a.id)) return G.poss === 0; return true; };
+    const vis = a => { if(G.phase === 'kick' || G.phase === 'decree' || G.phase === 'intro' || G.phase === 'special') return false; if(a.id === 'rewind') return true; if(a.id === 'bat') return false; if(['gus','dale','nancy'].includes(a.id)) return G.poss === 1; if(['biff','pete','stop','mayor','horn'].includes(a.id)) return G.poss === 0; return true; };
     row.innerHTML = G.ab.filter(vis).map(a => {
       const ready = abReady(a), nm = a.id === 'biff' && G.sit.biff > 0 ? `zZ ${G.sit.biff}` : a.name;
       const cd = a.cd > 0 ? a.cd : a.uses <= 0 ? '✕' : (a.id === 'biff' && G.sit.biff > 0) ? '🪑' : '';
@@ -784,8 +942,8 @@ const FB = (() => {
   function botCall(){
     if(G.poss === 0){
       if(G.pat){ return choose('patk'); }
-      if(G.down === 4 && !G.ot){ const gl = yToGoal(); if(gl + 17 <= fgRange()) return choose('fg'); if(G.toGo <= 2 && gl < 60 && Math.random() < .6) return choose('run'); return choose('punt'); }
-      const ab = abOf('biff'); if(ab && abReady(ab) && Math.random() < .5) useAbility('biff'); const mb = abOf('mayor'); if(mb && abReady(mb) && G.down >= 3 && Math.random() < .5){ G.phase = 'precall'; applyRule(pick(['fifth','eminent','ref','tax','filibuster'])); mb.uses--; }
+      if(G.down === 4 && !G.ot){ const gl = yToGoal(); const bt = abOf('bat'); if(bt && abReady(bt) && Math.random() < .9) return choose('bat'); if(gl + 17 <= fgRange()) return choose('fg'); if(G.toGo <= 2 && gl < 60 && Math.random() < .6) return choose('run'); return choose('punt'); }
+      const ab = abOf('biff'); if(ab && abReady(ab) && Math.random() < .5) useAbility('biff'); const hb = abOf('horn'); if(hb && abReady(hb) && !hb.armed && Math.random() < .5) useAbility('horn'); const mb = abOf('mayor'); if(mb && abReady(mb) && G.down >= 3 && Math.random() < .5){ G.phase = 'precall'; applyRule(pick(['fifth','eminent','ref','tax','filibuster'])); mb.uses--; }
       const r = Math.random(); return choose(r < .5 ? 'quick' : r < .72 ? 'deep' : 'run');
     }
     G.myCall = pick(['bal','bal','blitz','shell']); opponentPlay(G.myCall);
@@ -799,7 +957,7 @@ const FB = (() => {
     }
     if(P.carrier && P.carrier.team === 0){ const v = aiCarrierDir(P.carrier); G.joy = { x:v.x, y:v.y }; const near = P.ents.some(e => e.team === 1 && D(e, P.carrier) < 2.4 && e.stun <= 0); if(near && Math.random() < .03 && !P.carrier.jukeCd){ juke(); } }
     else if(P.df === 0 && P.ctrl){ const tg = P.carrier || P.qb; G.joy = null; if(D(P.ctrl, tg) < 3.2 && Math.random() < .08) dive(); }
-    for(const a of G.ab){ if(a.id !== 'rewind' && a.id !== 'mayor' && a.id !== 'biff' && abReady(a) && Math.random() < .02) useAbility(a.id); }
+    for(const a of G.ab){ if(!['rewind','mayor','biff','horn','bat'].includes(a.id) && abReady(a) && Math.random() < .02) useAbility(a.id); }
   }
   function botDefend(e, dt){ const P = G.play, tg = P.carrier || (P.ball && !P.ball.done ? { x:P.ball.tx, y:P.ball.ty } : P.qb); moveTo(e, tg.x, tg.y, .98, dt, 10); }
 
@@ -847,8 +1005,9 @@ const FB = (() => {
     /* entities */
     const list = E.slice().sort((a,b) => wy(b.y) - wy(a.y) > 0 ? -1 : 1).sort((a,b) => wy(a.y) - wy(b.y));
     const ctrl = P ? (P.df === 0 ? P.ctrl : null) : null;
+    if(G.ev) evDrawUnder(P);
     for(const e of list) drawPlayer(e, e === ctrl, P);
-    if(P){ drawFXOver(P); }
+    if(P){ drawFXOver(P); } if(G.ev){ evDrawOver(P); evWeather(); }
     /* sidelined biff chair */
     if(G.sit && G.sit.biff > 0) drawChair();
     /* ball */
@@ -867,11 +1026,12 @@ const FB = (() => {
     const cols = ['#e0304f','#ffd23a','#4aa8ff','#fff','#c870ff','#ff9a3c'];
     for(let y = Math.floor(bot); y < top; y += 1.3){ for(const sx of [0, 1]){ const hx = sx ? wx(FW) + 10 + ((y*7)%1)*8 : wx(0) - 12 - ((y*7)%1)*6; g.fillStyle = cols[Math.abs(Math.floor(y*3)) % cols.length]; g.beginPath(); g.arc(hx, wy(y), 4, 0, 7); g.fill(); } }
     for(let y = Math.floor(bot/5)*5; y < top; y += 5){
-      const odd = Math.abs(Math.floor(y/5)) % 2; const yy = wy(y + 5), hh = 5*PX; g.fillStyle = odd ? '#3fa84f' : '#46b358'; g.fillRect(wx(0), yy, FW*PX, hh + 1);
+      const odd = Math.abs(Math.floor(y/5)) % 2; const yy = wy(y + 5), hh = 5*PX; const F = G.field; g.fillStyle = F ? (odd ? F.g1 : F.g2) : odd ? '#3fa84f' : '#46b358'; g.fillRect(wx(0), yy, FW*PX, hh + 1);
     }
     /* end zones */
     const ez = (y0, y1, col, txt, flip) => { const a = wy(y1), b = wy(y0); g.fillStyle = col; g.fillRect(wx(0), a, FW*PX, b - a); g.save(); g.translate(W/2, (a + b)/2); g.rotate(flip ? Math.PI : 0); g.font = `${Math.min(34, PX*2.6)}px Bungee, 'Lilita One'`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(txt, 0, 0); g.restore(); };
     ez(0, 10, MY.h, 'HAIL MARY HEIGHTS', false); ez(110, 120, G.rv.col[0], G.rv.name.toUpperCase(), true);
+    if(G.field && G.field.dark){ g.fillStyle = `rgba(6,10,40,${G.field.dark})`; g.fillRect(0, 0, W, H); if(G.floods){ g.save(); g.globalCompositeOperation = 'lighter'; for(const [fx, fy] of [[.12, .12], [.88, .12], [.12, .86], [.88, .86]]){ const gr = g.createRadialGradient(W*fx, H*fy, 4, W*fx, H*fy, H*.5); gr.addColorStop(0, 'rgba(255,248,190,.28)'); gr.addColorStop(1, 'rgba(255,248,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); } g.restore(); } }
     /* lines */
     g.lineWidth = 2; for(let y = 10; y <= 110; y += 5){ if(y < bot - 1 || y > top + 1) continue; g.strokeStyle = (y%10 === 0) ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.4)'; g.beginPath(); g.moveTo(wx(0), wy(y)); g.lineTo(wx(FW), wy(y)); g.stroke(); }
     g.fillStyle = 'rgba(255,255,255,.55)'; for(let y = 11; y < 110; y++){ if(y < bot || y > top) continue; for(const x of [12.5, 17.5]) g.fillRect(wx(x) - 3, wy(y), 6, 1.5); g.fillRect(wx(1.2), wy(y), 5, 1.5); g.fillRect(wx(FW - 1.2) - 5, wy(y), 5, 1.5); }
@@ -896,6 +1056,7 @@ const FB = (() => {
     const down = e.stun > .15 && e.role !== 'OL' && e.stun < 5, mine = e.team === 0;
     const jc = mine ? MY.j : G.rv.col[0], ac = mine ? MY.a : G.rv.col[1];
     g.save(); g.translate(x, y);
+    const ghost = e.cid === 'boo' && e.team === 0; const gSolid = ghost ? booSolid() : true; if(ghost) g.globalAlpha = gSolid ? 1 : .36;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0, 2, s*.7, s*.32, 0, 0, 7); g.fill();
     if(e.hero){ g.strokeStyle = RAR[CH[e.cid].rar].c; g.lineWidth = 3; g.globalAlpha = .85; g.beginPath(); g.ellipse(0, 2, s*.95, s*.45, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
     if(e === (P && P.carrier)){ g.strokeStyle = '#ffd23a'; g.lineWidth = 3.5; g.beginPath(); g.ellipse(0, 2, s*1.05 + Math.sin(G.t*8)*2, s*.52, 0, 0, 7); g.stroke(); }
@@ -909,16 +1070,19 @@ const FB = (() => {
     g.fillStyle = jc; g.beginPath(); g.roundRect(-s*.52, -s*1.35, s*1.04, s*1.0, s*.3); g.fill(); g.stroke();
     g.fillStyle = ac; g.fillRect(-s*.52, -s*.62, s*1.04, s*.1);
     /* head */
-    const hs = s*(e.hero ? 1.75 : 1.05);
+    const hs = s*(e.hero ? 1.75 : 1.05)*(G.bigHead > 1 ? G.bigHead : 1);
     if(e.hero && heads[e.cid]){ g.drawImage(heads[e.cid], -hs/2, -s*1.4 - hs*.88, hs, hs); }
     else { g.fillStyle = jc; g.beginPath(); g.arc(0, -s*1.75, s*.55, 0, 7); g.fill(); g.stroke(); g.fillStyle = ac; g.fillRect(-s*.06, -s*2.3, s*.12, s*.55); g.strokeStyle = '#2a1a33'; g.lineWidth = 2; g.beginPath(); g.arc(0, -s*1.62, s*.38, .2, Math.PI - .2); g.stroke(); }
     if(e.role === 'QB' && !e.hero){ g.fillStyle = '#fff'; g.fillRect(-s*.2, -s*1.2, s*.4, s*.14); }
+    if(G.look && G.look.hat && e.role !== 'OL'){ g.font = `${s*(e.hero ? 1.1 : .9)}px serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(G.look.hat, 0, -s*(e.hero ? 1.4 : 1.55) - hs*(e.hero ? .78 : .35)); }
+    if(e.sleepy > 0 || e.asleep > 0){ g.font = `${s*.8}px 'Lilita One'`; g.textAlign = 'center'; g.fillStyle = '#d6c8ff'; g.strokeStyle = '#2a1a33'; g.lineWidth = 3; const zy = -s*3.2 - Math.sin(G.t*4)*3; g.strokeText('Zzz', s*.4, zy); g.fillText('Zzz', s*.4, zy); }
+    if(e.drowsy > 0){ g.font = `${s*.8}px 'Lilita One'`; g.textAlign = 'center'; g.fillStyle = '#7af0c0'; g.fillText('...', 0, -s*3.1); }
     g.restore();
     /* status */
     if(e.frozen > 0){ g.fillStyle = 'rgba(255,60,80,.35)'; g.beginPath(); g.arc(x, y - s, s*1.2, 0, 7); g.fill(); g.font = '12px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('STOP', x, y - s*3.1); }
     if(e.shrug > 0 && e.team === 0){ g.font = '12px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 3; g.strokeText('💪', x, y - s*3); g.fillText('💪', x, y - s*3); }
     if(P && P.pass && !P.thrown && P.off === 0 && ['WR','TE','RB'].includes(e.role) && e.team === 0 && P.t > 0){
-      const info = openness(P, e); const col = (G.has('terry') && info) ? info.col : '#fff';
+      const info = openness(P, e); let col = (G.has('terry') && info) ? info.col : '#fff'; if(e.cid === 'boo') col = booSolid() ? '#ffffff' : '#9b7bff';
       g.strokeStyle = col; g.lineWidth = 3.5; g.setLineDash([5, 4]); g.lineDashOffset = -G.t*20; g.beginPath(); g.ellipse(x, y + 2, s*1.15, s*.6, 0, 0, 7); g.stroke(); g.setLineDash([]);
       if(G.has('terry') && info && info.best){ g.font = '20px Lilita One'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 4; g.textAlign = 'center'; g.strokeText('★', x, y - s*3.0); g.fillText('★', x, y - s*3.0); }
       if(e.route && e.route.length){ g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4,5]); g.beginPath(); g.moveTo(x, y); for(const w of e.route) g.lineTo(wx(w.x), wy(w.y)); g.stroke(); g.setLineDash([]); }
@@ -933,6 +1097,7 @@ const FB = (() => {
   }
   function drawFXOver(P){
     for(const d2 of P.dogs){ const x = wx(d2.x), y = wy(d2.y); g.save(); g.translate(x, y); g.scale(d2.face < 0 ? -1 : 1, 1); g.fillStyle = '#b8743a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(0, -8, 11, 7, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(11, -13, 6.5, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#6a3d1a'; g.beginPath(); g.ellipse(7, -15, 3, 6, .3, 0, 7); g.fill(); g.restore(); }
+    if(P.syr && P.syr.c){ const k = Math.min(1, P.syr.t/.35), sx = lerp(P.syr.x, P.syr.c.x, k), sy = lerp(P.syr.y, P.syr.c.y, k); g.save(); g.translate(wx(sx), wy(sy) - 18); g.rotate(Math.atan2(wy(P.syr.c.y) - wy(P.syr.y), wx(P.syr.c.x) - wx(P.syr.x))); g.fillStyle = '#eaf7ff'; g.strokeStyle = '#2a1a33'; g.lineWidth = 2.5; g.fillRect(-12, -4, 24, 8); g.strokeRect(-12, -4, 24, 8); g.fillStyle = '#7af0c0'; g.fillRect(-8, -2.5, 14, 5); g.fillStyle = '#aab4c4'; g.fillRect(12, -1, 10, 2); g.restore(); }
     if(P.latFx){ P.latFx.t += 1/60; if(P.latFx.t < .4){ g.strokeStyle = '#ffe14a'; g.lineWidth = 4; g.beginPath(); g.moveTo(wx(P.latFx.x1), wy(P.latFx.y1) - 30); g.lineTo(wx(P.latFx.x2), wy(P.latFx.y2) - 30); g.stroke(); } }
     if(P.pass && !P.thrown && P.off === 0){ if(G.has('wanda')){ for(const e of P.ents) if(e.team === 0 && ptr && ptr.drawing && ptr.rec === e && ptr.path.length){ g.strokeStyle = '#ffd23a'; g.lineWidth = 4; g.setLineDash([8,6]); g.beginPath(); g.moveTo(wx(e.x), wy(e.y)); for(const pp of ptr.path) g.lineTo(wx(pp.x), wy(pp.y)); g.stroke(); g.setLineDash([]); } } }
   }
@@ -944,5 +1109,5 @@ const FB = (() => {
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.beginPath(); g.arc(ptr.sx, ptr.sy, 46, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(ptr.sx + dx/d*Math.min(d, 46), ptr.sy + dy/d*Math.min(d, 46), 16, 0, 7); g.fill();
   }
 
-  return { start, get G(){ return G; }, dbg:{ get precall(){ return precall; }, get doFG(){ return doFG; }, get openDecree(){ return openDecree; }, get endMatch(){ return endMatch; }, get setDown(){ return setDown; }, get useAbility(){ return useAbility; }, get setUpFormation(){ return setUpFormation; }, get endPlay(){ return endPlay; }, get choose(){ return choose; }, get applyRule(){ return applyRule; }, get throwTo(){ return throwTo; }, get lateral(){ return lateral; }, get juke(){ return juke; } }, setSpeed(v){ if(G) G.speed = v; }, w2s:(x,y) => ({ x:wx(x), y:wy(y) }) };
+  return { start, get G(){ return G; }, dbg:{ get precall(){ return precall; }, get doFG(){ return doFG; }, get openDecree(){ return openDecree; }, get endMatch(){ return endMatch; }, get setDown(){ return setDown; }, get useAbility(){ return useAbility; }, get setUpFormation(){ return setUpFormation; }, get endPlay(){ return endPlay; }, get choose(){ return choose; }, get applyRule(){ return applyRule; }, get throwTo(){ return throwTo; }, get lateral(){ return lateral; }, get juke(){ return juke; }, get doBat(){ return doBat; }, get openBags(){ return openBags; }, get evQuarter(){ return evQuarter; }, get booSolid(){ return booSolid; }, get fgResult(){ return fgResult; } }, setSpeed(v){ if(G) G.speed = v; }, w2s:(x,y) => ({ x:wx(x), y:wy(y) }) };
 })();

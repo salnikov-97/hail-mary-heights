@@ -321,11 +321,13 @@ const BLD_ART = {
 };
 
 /* ---- stadium (town-hall equivalent) 320x230 ---- */
-function stadiumSVG(lvl){
+function stadiumSVG(lvl, night){
   let s = ell(160, 214, 150, 14, 'rgba(0,0,0,.25)', 0);
-  const bowl = ['#c9ccd6','#bfc6d8','#aab6d6','#c0b0e8','#ffe28a'][lvl-1];
-  const seat = ['#9aa0b4','#6c8ccb','#4a6fcf','#8a4fe0','#e0821a'][lvl-1];
-  s += `<defs>${grad('fg','#6fd86a','#3fa84a')}${grad('bw',shade(bowl,.1),shade(bowl,-.12))}</defs>`;
+  let bowl = ['#c9ccd6','#bfc6d8','#aab6d6','#c0b0e8','#ffe28a'][lvl-1];
+  let seat = ['#9aa0b4','#6c8ccb','#4a6fcf','#8a4fe0','#e0821a'][lvl-1];
+  if(night){ bowl = shade(bowl, -.28); seat = shade(seat, -.22); }
+  s += `<defs>${night ? grad('fg','#2f9a63','#1d6a45') : grad('fg','#6fd86a','#3fa84a')}${grad('bw',shade(bowl,.1),shade(bowl,-.12))}<linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8c0" stop-opacity=".75"/><stop offset="1" stop-color="#fff8c0" stop-opacity="0"/></linearGradient></defs>`;
+  if(night) s += [28, 292].map((x, i) => `<path d="M${x},40 L${i ? x - 150 : x + 150},206 L${i ? x - 60 : x + 60},206Z" fill="url(#fl)"/>`).join('');
   const W = 120 + lvl*10;
   s += pth(`M${160-W},170 Q${160-W},60 160,56 Q${160+W},60 ${160+W},170 Q${160+W},206 160,208 Q${160-W},206 ${160-W},170Z`, 'url(#bw)', 6);
   s += pth(`M${160-W+14},166 Q${160-W+14},82 160,78 Q${160+W-14},82 ${160+W-14},166 Q${160+W-14},192 160,194 Q${160-W+14},192 ${160-W+14},166Z`, seat, 4);
@@ -339,6 +341,7 @@ function stadiumSVG(lvl){
   if(lvl >= 4) s += [0,1,2,3,4].map(i=>pth(`M${160-W+30+i*((W*2-60)/4)},60 l-6,-14 l12,0Z`, ['#ff4f6a','#ffd23a','#4fd6c8','#c870ff','#ff9a3c'][i], 3)).join('')+ln(`M${160-W+24},60 Q160,40 ${160+W-24},60`,'#fff',2);
   if(lvl >= 5) s += pth(`M${160-W+10},62 Q160,-24 ${160+W-10},62Z`, 'rgba(255,225,120,.25)', 4) + star(160,6,12,5,'#ffd23a',3) + [60,260].map(x=>star(x,30,6,2.4,'#fff',0)).join('') + ln(`M${160-W+10},62 Q160,-24 ${160+W-10},62`, '#ffd23a', 5);
   s += rct(142,190,36,22,4,'#2a3f6a',4)+ln('M142,200 H178','#ffd23a',3);
+  if(night) for(const x of [28, 292]) s += `<g>${rct(x-3,40,6,70,2,'#6a6a7a',3)}${rct(x-16,26,32,18,4,'#fffbd0',4)}${[0,1,2].map(i=>circ(x-9+i*9,35,3.2,'#fff',0)).join('')}${circ(x,35,16,'rgba(255,248,180,.28)',0)}</g>`;
   return `${BX}0 -10 320 240">${s}</svg>`;
 }
 
@@ -420,6 +423,7 @@ function ballSVG(tier=0){
   return `${BX}0 0 128 90"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><g transform="rotate(-28 64 45)"><ellipse cx="64" cy="45" rx="58" ry="34" fill="url(#bg)" stroke="${O}" stroke-width="5"/><path d="M26,24 Q30,45 26,66 M102,24 Q98,45 102,66" fill="none" stroke="${l}" stroke-width="4"/><path d="M42,45 H86" stroke="${l}" stroke-width="4"/><path d="M50,37 V53 M58,37 V53 M66,37 V53 M74,37 V53" stroke="${l}" stroke-width="3.5"/><path d="M30,24 Q64,2 98,24" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="5" stroke-linecap="round"/></g></svg>`;
 }
 
+const EVDECOR = {};
 /* ---- public API ---- */
 const A = {
   O, shade, mix, icon, IC, skinize, h2r, r2h,
@@ -441,7 +445,8 @@ const A = {
       return blobUrl(BW(inner));
     });
   },
-  stadium(lvl){ return cached('s:'+lvl, () => blobUrl(stadiumSVG(lvl))); },
+  stadium(lvl, night){ return cached('s:'+lvl+(night?'n':''), () => blobUrl(stadiumSVG(lvl, night))); },
+  evDecor(id){ return cached('ev:'+id, () => blobUrl(EVDECOR[id])); },
   decor(k){ return cached('d:'+k, () => blobUrl(DECOR[k]())); },
   plot(k){ return cached('p:'+k, () => blobUrl(plotSVG(k))); },
   badge(rv){ return cached('bd:'+rv.id, () => blobUrl(badgeSVG(rv.col, rv.name[0]))); },
@@ -449,5 +454,8 @@ const A = {
   ballSVG, BALL_COL,
   img(url){ return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(i); i.src = url; }); },
 };
+/* seasons plug their art in here (see art2.js) */
+A.kit = { person, house, door, win, awning, ell, rct, pth, ln, poly, hl, circ, star, shade, mix, wrapC, BW, O, grad };
+A.reg = o => { Object.assign(CHAR_ART, o.chars || {}); Object.assign(BLD_ART, o.blds || {}); Object.assign(IC, o.icons || {}); Object.assign(HEAD_VB, o.head || {}); Object.assign(EVDECOR, o.evDecor || {}); };
 return A;
 })();

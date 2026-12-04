@@ -1,7 +1,7 @@
 node_modules/
 dist/
 shots/
-tools/lib.js
+
 tools/s*.js
 tools/dbg*.js
 tools/shot.js

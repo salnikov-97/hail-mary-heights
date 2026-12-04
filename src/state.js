@@ -2,15 +2,33 @@
 const Save = (() => {
   const KEY = 'hmh_save_v1';
   let s = null, subs = [], saveT = null;
-  const dayKey = () => { const d = new Date(Date.now() + (s ? s.off : 0)); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
-  const now = () => Date.now() + (s ? s.off : 0);
+  /* the game clock: wall clock + the judge-tool offset, and never behind the highest moment ever seen (a phone clock set back changes nothing) */
+  const now = () => Math.max(Date.now() + (s ? s.off : 0), s ? (s.hw || 0) : 0);
+  const dayKey = () => { const d = new Date(now()); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+  /* plots: 12 base lots (opened by Stadium level) + each owned season's annex lots */
+  const BASE_PLOTS = 12;
+  const ANNEX = (() => { let at = BASE_PLOTS; const m = []; for(const se of SEASONS) if(se.annexPlots){ m.push({ sid:se.id, from:at, to:at + se.annexPlots }); at += se.annexPlots; } return m; })();
+  const PLOT_COUNT = BASE_PLOTS + ANNEX.reduce((a, x) => a + (x.to - x.from), 0);
+  const annexOf = i => ANNEX.find(a => i >= a.from && i < a.to);
+  const plotOpen = (i, o) => { o = o || s; if(i < BASE_PLOTS) return i < ECON.plotsByLvl[o.stadium.lvl-1]; const a = annexOf(i); return !!(a && o.seasons.owned[a.sid]); };
+  const owns = sid => !!(s && s.seasons.owned[sid]);
+  const ownedIds = o => Object.keys((o || s).seasons.owned).filter(k => (o || s).seasons.owned[k]);
+  function pickPlot(o, cid){
+    /* a season's annex lots are for that season's cast only (they never stand in for Stadium lots); its cast prefers them */
+    const sid = CH[cid].season, pref = ANNEX.find(a => a.sid === sid);
+    const open = (i) => !o.plots[i] && plotOpen(i, o);
+    if(pref) for(let i = pref.from; i < pref.to; i++) if(open(i)) return i;
+    for(let i = 0; i < BASE_PLOTS; i++) if(open(i)) return i;
+    return -1;
+  }
   const emit = (ev, d) => { subs.forEach(f => { try{ f(ev, d); }catch(e){ console.error(e); } }); };
 
   function fresh(){
     const t = Date.now();
-    const o = { v:1, off:0, res:{ ...ECON.start, gear:undefined }, gear:ECON.start.gear.slice(), stadium:{ lvl:1 }, chars:{}, plots:Array(12).fill(null),
+    const o = { v:2, off:0, hw:0, res:{ ...ECON.start, gear:undefined }, gear:ECON.start.gear.slice(), stadium:{ lvl:1 }, chars:{}, plots:Array(PLOT_COUNT).fill(null),
       lineup:{}, jobs:[], crewBonus:0, packs:{ inv:{ bench:0, game:1, prime:0 }, free:{ n:0, ts:t + ECON.freePackEveryMin*60000 }, pity:{ game:{e:0,l:0,m:0}, prime:{l:0,m:0} }, total:0, force:null, winMeter:0, history:[] },
-      league:{}, daily:{ day:'', prog:{}, claimed:{} }, set:{ sfx:1, music:1, vib:1 }, stats:{ games:0, wins:0, packs:0, td:0, best:0 }, tut:0, tutForce:'terry', name:'Coach', seen:{}, purchased:{}, ver:1 };
+      league:{}, daily:{ day:'', prog:{}, claimed:{} }, set:{ sfx:1, music:1, vib:1 }, stats:{ games:0, wins:0, packs:0, td:0, best:0 }, tut:0, tutForce:'terry', name:'Coach', seen:{}, purchased:{}, ver:2,
+      prac:{ total:0, last:'' }, seasons:{ owned:{ s1:true } }, story:{}, events:{}, decor:{}, theme:'day', warp:0 };
     delete o.res.gear;
     STARTERS.forEach(id => { addChar(o, id, t - 3600*1000*1.6); o.chars[id].new = false; });
     SLOTS.forEach(sl => o.lineup[sl] = null);
@@ -18,14 +36,15 @@ const Save = (() => {
     return o;
   }
   function addChar(o, id, last){
-    o.chars[id] = { lvl:1, rank:1, awk:false, sig:0, copies:0, skin:'default', skins:['default'], last: last || Date.now() + o.off, new:true };
-    const lim = ECON.plotsByLvl[o.stadium.lvl-1];
-    const free = o.plots.findIndex((p,i) => !p && i < lim);
+    /* a newcomer starts with a share of the town's experience (never more than the town itself has: Veteran Days can never outrun Practice Days) */
+    const pt = o.prac ? o.prac.total : 0;
+    o.chars[id] = { lvl:1, rank:1, awk:false, sig:0, copies:0, skin:'default', skins:['default'], last: last || Date.now() + o.off, new:true, vd0: pt - Math.floor(pt*ECON.mastery.catchup) };
+    const free = pickPlot(o, id);
     if(free >= 0) o.plots[free] = id;
   }
   function placeWaiting(){
-    const lim = ECON.plotsByLvl[s.stadium.lvl-1]; let n = 0;
-    for(const id in s.chars) if(!s.plots.includes(id)){ const free = s.plots.findIndex((p,i) => !p && i < lim); if(free >= 0){ s.plots[free] = id; s.chars[id].last = now(); n++; emit('placed', id); } }
+    let n = 0;
+    for(const id in s.chars) if(!s.plots.includes(id)){ const free = pickPlot(s, id); if(free >= 0){ s.plots[free] = id; s.chars[id].last = now(); n++; emit('placed', id); } }
     return n;
   }
   function load(){
@@ -34,7 +53,25 @@ const Save = (() => {
     tick(true); daily();
     return s;
   }
-  function migrate(){ const f = fresh(); for(const k in f) if(!(k in s)) s[k] = f[k]; for(const k in f.set) if(!(k in s.set)) s.set[k] = f.set[k]; if(!s.packs.history) s.packs.history = []; }
+  /* v1 -> v2: add Veteran Days, seasons, story, events and the extra lots. Never removes or lowers anything the player had. */
+  function migrate(){
+    const f = fresh(); for(const k in f) if(!(k in s)) s[k] = f[k]; for(const k in f.set) if(!(k in s.set)) s.set[k] = f.set[k]; if(!s.packs.history) s.packs.history = [];
+    for(const k of ['story','events','decor']) if(!s[k] || typeof s[k] !== 'object') s[k] = {};
+    if(!s.seasons || !s.seasons.owned) s.seasons = { owned:{ s1:true } }; s.seasons.owned.s1 = true;
+    if(!s.prac){ s.prac = { total:0, last:'' }; }
+    if(!(s.v >= 2)){
+      /* credit the practice days an existing player has most likely already earned (about 4 games a day), up to a month */
+      s.prac = { total: clamp(Math.floor((s.stats.games || 0)/4), 0, 30), last:'' };
+      for(const id in s.chars){ if(s.chars[id].vd0 === undefined) s.chars[id].vd0 = 0; }
+      if(s.purchased.s2) s.seasons.owned.s2 = true;   // a Season 2 "reservation" from the demo becomes the real thing
+      s.v = 2; s.ver = 2;
+    }
+    for(const id in s.chars){ const c = s.chars[id]; if(c.vd0 === undefined) c.vd0 = 0; if(!CH[id]) delete s.chars[id]; }
+    while(s.plots.length < PLOT_COUNT) s.plots.push(null);
+    if(s.hw === undefined) s.hw = 0;
+    for(const id of ownedIds()) if(SEASON[id] && SEASON[id].welcome && !s.seen['w_'+id] && id !== 's1'){ s.seen['w_'+id] = 1; const w = SEASON[id].welcome; if(s.purchased[id]){ s.packs.inv[w.pack] = (s.packs.inv[w.pack]||0) + 1; s.res.nuggets += w.nug||0; } }
+    s.packs.inv = Object.assign({ bench:0, game:0, prime:0 }, s.packs.inv);
+  }
   function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try{ localStorage.setItem(KEY, JSON.stringify(s)); }catch(e){} }, 250); }
   function reset(){ try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); }
 
@@ -101,6 +138,13 @@ const Save = (() => {
 
   /* ---------- upgrades ---------- */
   const maxRank = () => Math.min(5, s.stadium.lvl + 1);
+  /* ---- Veteran Days: the unbuyable time gate ---- */
+  const vd = cid => Math.max(0, s.prac.total - s.chars[cid].vd0);
+  function vdNeed(type, cid){ const c = s.chars[cid], M = ECON.mastery; return type === 'rank' ? (c.rank >= 5 ? 0 : M.rank[c.rank-1]) : type === 'awaken' ? M.awaken : type === 'sig' ? (c.sig >= 5 ? 0 : M.sig[c.sig]) : 0; }
+  const masteryOK = (type, cid) => vd(cid) >= vdNeed(type, cid);
+  const fullMastery = cid => vd(cid) >= ECON.mastery.rank[3];
+  function markPractice(){ const k = dayKey(); if(s.prac.last !== k){ s.prac.last = k; s.prac.total++; emit('practice', s.prac.total); } }
+  const isMax = cid => { const c = s.chars[cid]; return !!c && c.lvl >= 50 && c.rank >= 5 && c.awk && c.sig >= 5; };
   const levelCap = cid => s.chars[cid].rank * 10;
   const levelCost = cid => ({ snacks: Math.round(ECON.levelCost(s.chars[cid].lvl) * ECON.rarMult[CH[cid].rar]) });
   function levelUp(cid){
@@ -121,8 +165,8 @@ const Save = (() => {
   function startJob(type, cid){
     if(crewsFree() <= 0) return 'crew';
     let cost, mins;
-    if(type === 'rank'){ const c = s.chars[cid]; if(c.rank >= maxRank()) return 'cap'; if(c.lvl < levelCap(cid)) return 'level'; cost = rankCost(cid); }
-    else if(type === 'awaken'){ const c = s.chars[cid]; if(c.awk) return 'done'; if(c.rank < ECON.awaken.minRank) return 'rank'; cost = awakenCost(cid); }
+    if(type === 'rank'){ const c = s.chars[cid]; if(c.rank >= maxRank()) return 'cap'; if(c.lvl < levelCap(cid)) return 'level'; if(!masteryOK('rank', cid)) return 'mastery'; cost = rankCost(cid); }
+    else if(type === 'awaken'){ const c = s.chars[cid]; if(c.awk) return 'done'; if(c.rank < ECON.awaken.minRank) return 'rank'; if(!masteryOK('awaken', cid)) return 'mastery'; cost = awakenCost(cid); }
     else if(type === 'stadium'){ cost = stadiumCost(); if(!cost) return 'max'; }
     if(jobOf(cid)) return 'busy';
     mins = cost.mins * (s.tut < 7 && type === 'rank' && s.chars[cid].rank === 1 ? 0.2 : 1);
@@ -142,10 +186,10 @@ const Save = (() => {
     const p = speedPrice(j); if(s.res.nuggets < p) return false;
     s.res.nuggets -= p; finishJob(j); emit('res', {}); return true;
   }
+  function sigState(cid){ const c = s.chars[cid]; if(c.sig >= 5) return 'max'; if(!masteryOK('sig', cid)) return 'mastery'; if(c.copies < ECON.sigCopies[c.sig]) return 'copies'; return 'ok'; }
   function addSig(cid){
-    const c = s.chars[cid]; if(c.sig >= 5) return false;
-    const need = ECON.sigCopies[c.sig]; if(c.copies < need) return false;
-    c.copies -= need; c.sig++; emit('sig', cid); save(); return true;
+    const c = s.chars[cid]; if(sigState(cid) !== 'ok') return false;
+    c.copies -= ECON.sigCopies[c.sig]; c.sig++; emit('sig', cid); save(); return true;
   }
   function craft(t){ // 3 of tier t -> 1 of tier t+1
     if(t >= 4 || s.gear[t] < ECON.craftRatio) return false;
@@ -164,6 +208,13 @@ const Save = (() => {
     }
     return { rar, by };
   }
+  /* a pull is a rarity first, then a character from the seasons you own (or only the season of a Premiere Pack) */
+  function pickChar(rar, P){
+    const owned = P && P.season ? [P.season] : ownedIds();
+    for(let r = rar; r >= 0; r--){ const pl = poolByRar(r, owned); if(pl.length) return { cid: pick(pl), rar:r }; }
+    for(let r = rar + 1; r < 5; r++){ const pl = poolByRar(r, owned); if(pl.length) return { cid: pick(pl), rar:r }; }
+    return { cid:'biff', rar:0 };
+  }
   function openPack(type){
     const inv = s.packs.inv; if(!inv[type] || inv[type] < 1) return null;
     inv[type]--;
@@ -174,7 +225,7 @@ const Save = (() => {
       else ({ rar, by } = rollRarity(type));
       const pity = s.packs.pity[type]; const P = PACKS[type];
       if(P.pity && pity){ pity.e = rar >= 2 ? 0 : pity.e+1; pity.l = rar >= 3 ? 0 : pity.l+1; pity.m = rar >= 4 ? 0 : pity.m+1; }
-      cid = pick(BY_RAR[rar]);
+      ({ cid, rar } = pickChar(rar, P));
     }
     const isNew = !s.chars[cid]; const out = { cid, rar, isNew, type, by, dupe:null };
     if(isNew){ addChar(s, cid); lineupFill(); s.chars[cid].new = true; }
@@ -191,7 +242,7 @@ const Save = (() => {
     if(!pay(P.cost)) return false;
     s.packs.inv[type]++; emit('res', {}); save(); return true;
   }
-  function givePack(type, n=1){ s.packs.inv[type] += n; emit('res', {}); save(); }
+  function givePack(type, n=1){ s.packs.inv[type] = (s.packs.inv[type] || 0) + n; emit('res', {}); save(); }
   function claimFree(){
     const f = s.packs.free; fillFree(); if(f.n < 1) return false;
     f.n--; if(f.n === ECON.freePackMax - 1) f.ts = now() + ECON.freePackEveryMin*60000;
@@ -202,13 +253,15 @@ const Save = (() => {
     while(f.n < ECON.freePackMax && now() >= f.ts){ f.n++; f.ts += iv; if(f.n >= ECON.freePackMax) f.ts = now() + iv; }
   }
 
-  /* ---------- league / matches ---------- */
-  const unlocked = i => i === 0 || (s.league[RIVALS[i-1].id] && s.league[RIVALS[i-1].id].wins > 0) || !!s.seen.allLeague;
+  /* ---------- league / matches (any season's ladder) ---------- */
+  const rvOf = r => typeof r === 'number' ? RIVALS[r] : typeof r === 'string' ? RIVAL_BY_ID[r] : r;
+  const unlocked = r => { const rv = rvOf(r); if(!rv || !owns(rv.season)) return false; if(rv.idx === 0) return true; const prev = SEASON[rv.season].rivals[rv.idx-1]; return !!(s.league[prev.id] && s.league[prev.id].wins > 0) || (!!s.seen.allLeague && rv.season === 's1') || !!s.seen['all_'+rv.season]; };
   const stars = id => (s.league[id] && s.league[id].stars) || 0;
-  function matchDone(i, r){ // r:{me,opp,turnovers,td}
-    const rv = RIVALS[i], win = r.me > r.opp, L = s.league[rv.id] = s.league[rv.id] || { stars:0, wins:0, best:0 };
+  const beaten = id => !!(s.league[id] && s.league[id].wins > 0);
+  function matchDone(r0, r){ // r:{me,opp,turnovers,td}
+    const rv = rvOf(r0), win = r.me > r.opp, L = s.league[rv.id] = s.league[rv.id] || { stars:0, wins:0, best:0 };
     let st = 0; if(win){ st = 1; if(r.me - r.opp >= 8) st = 2; if(r.opp <= 7) st = Math.max(st,2); if(r.me - r.opp >= 8 && r.opp <= 7) st = 3; }
-    const rw = rivalReward(i, win, st), out = { win, draw: r.me === r.opp, stars:st, newStars:0, first:false, rw, items:[], pack:false };
+    const rw = rivalReward(rv, win, st), out = { win, draw: r.me === r.opp, stars:st, newStars:0, first:false, rw, items:[], pack:false, rv };
     s.stats.games++; s.stats.td += r.td || 0; s.stats.best = Math.max(s.stats.best, r.me);
     if(win){ s.stats.wins++; L.wins++; if(L.wins === 1) out.first = true; }
     out.newStars = Math.max(0, st - L.stars); L.stars = Math.max(L.stars, st); L.best = Math.max(L.best, r.me);
@@ -216,9 +269,54 @@ const Save = (() => {
     if(win){ add('hype', ECON.winHypeRefund, true); for(const [t,q] of rw.gear) s.gear[t] += q; }
     let nug = 0; if(out.first) nug += rw.firstClear; if(out.newStars) nug += rw.firstStar * out.newStars;
     if(nug){ add('nuggets', nug, true); out.nuggets = nug; }
-    if(win){ s.packs.winMeter++; if(s.packs.winMeter >= ECON.winMeter){ s.packs.winMeter = 0; s.packs.inv.game++; out.pack = true; } }
-    ev('game'); if(win) ev('win');
+    if(win) out.pack = winMeter();
+    markPractice(); ev('game'); if(win) ev('win');
     emit('res', {}); emit('match', out); save(); return out;
+  }
+  function winMeter(){ s.packs.winMeter++; if(s.packs.winMeter >= ECON.winMeter){ s.packs.winMeter = 0; s.packs.inv.game++; return true; } return false; }
+
+  /* ---------- story: chapter i of a season opens when its rival i is beaten ---------- */
+  const storyOf = sid => { const t = s.story[sid] = s.story[sid] || { intro:0, read:{} }; return t; };
+  const chapterOpen = (sid, ch) => owns(sid) && beaten(SEASON[sid].rivals[ch.rv].id);
+  const chapterRead = (sid, i) => !!storyOf(sid).read[i];
+  function readChapter(sid, i){ const st = storyOf(sid), ch = SEASON[sid].story.chapters[i]; if(!ch || !chapterOpen(sid, ch)) return { ok:false }; const first = !st.read[i]; st.read[i] = 1; if(first && ch.nug) add('nuggets', ch.nug); save(); return { ok:true, first, nug:first ? ch.nug : 0 }; }
+  function readIntro(sid){ const st = storyOf(sid), first = !st.intro; st.intro = 1; save(); return first; }
+
+  /* ---------- seasons ---------- */
+  function ownSeason(sid, opt = {}){
+    const S = SEASON[sid]; if(!S || s.seasons.owned[sid]) return false;
+    s.seasons.owned[sid] = true; s.seen['w_'+sid] = 1; placeWaiting();
+    if(!opt.silent && S.welcome){ if(S.welcome.pack) givePack(S.welcome.pack, 1); if(S.welcome.nug) add('nuggets', S.welcome.nug, true); }
+    if(S.theme && S.theme.id !== 'day' && !opt.silent) s.theme = S.theme.id;
+    emit('season', sid); emit('res', {}); save(); return true;
+  }
+
+  /* ---------- the monthly event ---------- */
+  const evCur = () => eventOfMonth(new Date(now()).getMonth());
+  const evKey = () => { const d = new Date(now()); return d.getFullYear() + '-' + (d.getMonth()+1); };
+  function evS(){ const k = evKey(); if(!s.events[k]) s.events[k] = { st:0, cl:[], day:'', today:0, g:0 }; const E = s.events[k]; const dk = dayKey(); if(E.day !== dk){ E.day = dk; E.today = 0; } return E; }
+  const evSecsLeft = () => { const d = new Date(now()); return (new Date(d.getFullYear(), d.getMonth()+1, 1).getTime() - now())/1000; };
+  function evtDone(win){
+    const E = evS(), out = { win, stamp:false, bucks:0, snacks:0, pack:false }, m = win ? 1 : .3;
+    out.bucks = Math.round(EVENT_GAME.bucks*m); out.snacks = Math.round(EVENT_GAME.snacks*m); add('bucks', out.bucks, true); add('snacks', out.snacks, true);
+    s.stats.games++; E.g++;
+    if(win){ s.stats.wins++; add('hype', ECON.winHypeRefund, true); if(E.today < ECON.eventStampCap){ E.today++; E.st++; out.stamp = true; } out.pack = winMeter(); }
+    markPractice(); ev('game'); if(win) ev('win'); emit('res', {}); emit('event', out); save(); return out;
+  }
+  function grantTrack(t, evn){
+    if(t.nug) add('nuggets', t.nug, true); if(t.snacks) add('snacks', t.snacks, true); if(t.bucks) add('bucks', t.bucks, true);
+    if(t.pack) givePack(t.pack, 1); if(t.gear) for(const [g, q] of t.gear) s.gear[g] += q; if(t.decor) s.decor[evn.id] = true;
+  }
+  function evtClaim(i){
+    const E = evS(), t = EVENT_TRACK[i]; if(!t || E.st < t.at || E.cl.includes(i)) return false; E.cl.push(i);
+    grantTrack(t, evCur()); emit('res', {}); save(); return true;
+  }
+  /* a month ends: every reward you earned but never tapped is delivered, so nothing is ever lost at rollover */
+  function evSettle(){
+    let n = 0; const cur = evKey();
+    for(const k of Object.keys(s.events)){ if(k === cur) continue; const E = s.events[k]; if(!E || E.settled) continue; const evn = eventOfMonth(+k.split('-')[1] - 1);
+      EVENT_TRACK.forEach((t, i) => { if(E.st >= t.at && !E.cl.includes(i)){ E.cl.push(i); grantTrack(t, evn); n++; } }); E.settled = true; }
+    if(n){ emit('res', {}); emit('settle', n); save(); } return n;
   }
 
   /* ---------- daily ---------- */
@@ -253,19 +351,26 @@ const Save = (() => {
 
   /* ---------- timers ---------- */
   function tick(first){
-    const t = now();
+    s.hw = Math.max(s.hw || 0, Date.now() + s.off); const t = now(); evSettle();
     for(const j of s.jobs.slice()) if(j.end <= t) finishJob(j);
     fillFree();
     if(!first) emit('tick');
   }
 
-  /* ---------- demo / pitch tools ---------- */
+  /* ---------- demo / pitch tools (time travel: practice days follow the game clock, so judges can see the gates open) ---------- */
+  function warp(ms){ s.off += ms; s.warp = (s.warp||0) + 1; s.hw = Math.max(s.hw, Date.now() + s.off); tick(); daily(); }
+  function jumpTo(ts, back){ s.off = ts - Date.now(); if(back) s.hw = 0; s.hw = Math.max(s.hw || 0, ts); s.warp = (s.warp||0) + 1; tick(); daily(); }
+  function previewMonth(m){ const d = new Date(now()); if(m === d.getMonth()) return; let y = d.getFullYear(); let t = new Date(y, m, 10, 12).getTime(); if(t < now()) t = new Date(y + 1, m, 10, 12).getTime(); jumpTo(t); }
   function cheat(k){
     if(k === 'nug'){ s.res.nuggets += 1000; }
     if(k === 'packs'){ s.packs.inv.game += 5; s.packs.inv.prime += 2; }
     if(k === 'res'){ for(const r of RES3) s.res[r] = Math.max(s.res[r], cap(r)*.5); s.gear = s.gear.map(g => g + 20); }
-    if(k === 'time'){ s.off += 4*3600*1000; tick(); }
-    if(k === 'league'){ s.seen.allLeague = true; }
+    if(k === 'time') warp(4*3600*1000);
+    if(k === 'day') warp(24*3600*1000);
+    if(k === 'week') warp(7*24*3600*1000);
+    if(k === 'month'){ const d = new Date(now()); jumpTo(new Date(d.getFullYear(), d.getMonth()+1, 3, 12).getTime()); }
+    if(k === 'realtime') jumpTo(Date.now(), true);
+    if(k === 'league'){ s.seen.allLeague = true; for(const id of ownedIds()) s.seen['all_'+id] = true; }
     if(['leg','myth','epic'].includes(k)) s.tutForce = null;
     if(k === 'leg'){ s.packs.force = { rar:3 }; s.packs.inv.game += 1; }
     if(k === 'myth'){ s.packs.force = { rar:4 }; s.packs.inv.game += 1; }
@@ -279,7 +384,10 @@ const Save = (() => {
     cap, add, gearAdd, missing, canAfford, pay,
     rate, bcap, stored, collect,
     maxRank, levelCap, levelCost, levelUp, crewsMax, crewsFree, jobOf, rankCost, awakenCost, stadiumCost, startJob, finishJob, speedPrice, speedUp, addSig, craft,
-    openPack, buyPack, givePack, claimFree, fillFree, rollRarity,
+    openPack, buyPack, givePack, claimFree, fillFree, rollRarity, pickChar,
+    vd, vdNeed, masteryOK, fullMastery, markPractice, isMax, sigState,
+    owns, ownedIds, ownSeason, plotOpen, annexOf, PLOT_COUNT, BASE_PLOTS, ANNEX, rvOf, beaten, storyOf, chapterOpen, chapterRead, readChapter, readIntro,
+    evCur, evKey, evS, evSecsLeft, evtDone, evtClaim, evSettle, previewMonth, jumpTo, warp, pool: r => poolByRar(r, ownedIds()),
     unlocked, stars, matchDone, daily, loginBonus, ev, missionReady, claimMission, buySkin, setSkin, mockBuy, tick, cheat, placeWaiting,
     setLineup(sl, cid){ const old = Object.entries(s.lineup).find(([k,v]) => v === cid); if(old) s.lineup[old[0]] = s.lineup[sl]; s.lineup[sl] = cid; save(); emit('lineup'); },
   };
