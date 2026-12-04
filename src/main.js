@@ -1,0 +1,22 @@
+/* ===== HAIL MARY HEIGHTS — boot ===== */
+(function boot(){
+  Save.load();
+  const s = S();
+  Snd.on.sfx = !!s.set.sfx; Snd.on.music = !!s.set.music;
+  UI.init();
+  UI.go('town');
+  Snd.music('off');
+  document.addEventListener('visibilitychange', () => { Snd.visible && Snd.visible(!document.hidden); });
+  window.HMH = { Save, UI, UI2, FB, Packs, Snd, Art, CH, CHARS, RIVALS, ECON, PACKS, RAR, RULE_CARDS, S };
+  const params = new URLSearchParams(location.search);
+  const start = () => {
+    UI.updateHUD();
+    if(s.pending){ const p = s.pending; s.pending = null; Save.save(); Packs.run(p).then(() => { UI.updateHUD(); UI.renderTown(); }); return; }
+    if(Save.loginBonus && !s.daily.login && s.tut >= 9){ Save.loginBonus(); UI.toast(`Daily login: +${ECON.loginBonus} Nuggets!`, 'gold', 'nuggets'); }
+    Snd.music('town');
+    if(s.tut === 0) UI2.intro();
+    UI.positionHand();
+  };
+  if(params.has('skiptitle')) { Snd.unlock(); start(); } else UI2.showTitle(start);
+  if(params.has('debug')) Save.cheat('res');
+})();

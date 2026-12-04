@@ -1,0 +1,11 @@
+node_modules/
+dist/
+shots/
+tools/lib.js
+tools/s*.js
+tools/dbg*.js
+tools/shot.js
+tools/sim.js
+tools/stats.js
+tools/gallery.html
+.DS_Store
