@@ -40,9 +40,9 @@ const stages = [
   { n:'Month 1 (10 buildings, Rank 3)', b:[{res:'hype',rank:3},{res:'snacks',rank:3},{res:'bucks',rank:3},{res:'snacks',rank:3},{res:'hype',rank:3},{res:'snacks',rank:3},{res:'bucks',rank:3},{res:'hype',rank:3},{res:'bucks',rank:3},{res:'snacks',rank:3}] },
   { n:'Month 3 (12 buildings, Rank 4-5)', b:[{res:'hype',rank:5},{res:'snacks',rank:4},{res:'bucks',rank:4},{res:'snacks',rank:4},{res:'hype',rank:5},{res:'snacks',rank:4},{res:'bucks',rank:5},{res:'hype',rank:4},{res:'bucks',rank:4},{res:'snacks',rank:4},{res:'hype',rank:4},{res:'bucks',rank:5}] },
 ];
-P('| Stage (3 check-ins/day) | Bucks | Snacks | Hype | Games affordable/day (10 Hype) |'); P('|---|---|---|---|---|');
+P('| Stage (3 check-ins/day) | Bucks | Snacks | Hype | Games affordable/day (avg 20 Hype) |'); P('|---|---|---|---|---|');
 const incomes = [];
-for (const s of stages) { const d = dailyProd(s.b, 3); incomes.push(d); P(`| ${s.n} | ${Math.round(d.bucks).toLocaleString()} | ${Math.round(d.snacks).toLocaleString()} | ${Math.round(d.hype)} | ${Math.floor(d.hype / 10)} |`); }
+for (const s of stages) { const d = dailyProd(s.b, 3); incomes.push(d); P(`| ${s.n} | ${Math.round(d.bucks).toLocaleString()} | ${Math.round(d.snacks).toLocaleString()} | ${Math.round(d.hype)} | ${Math.floor(d.hype / 20)} |`); }
 
 P('\n## Match rewards (per win; first-clear bonus extra)');
 P('| Rival | Rating | Bucks | Snacks | Gear | First star / first clear (Nuggets) |'); P('|---|---|---|---|---|---|');

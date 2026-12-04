@@ -167,25 +167,25 @@ const RIVALS = [
 /* ---------- economy tables ---------- */
 const ECON = {
   start: { bucks:1500, snacks:700, hype:100, nuggets:150, gear:[12,0,0,0,0] },
-  gameHype: 10, winHypeRefund: 4,
+  gameHype: 10, hypeStep: 3, winHypeRefund: 4,
   prodPerHour: { bucks:[120,155,195,240,290], snacks:[90,115,145,180,220], hype:[10,12,14,16,18] },
   capHours:  [3,4,5,6,8],
   rarMult:   [1,1.15,1.3,1.5,1.75],
-  levelCost: L => Math.round(36 + 15*L),                 // snacks, x rarMult
+  levelCost: L => Math.round(30 + 2.2*Math.pow(L, 1.9)),                 // snacks, x rarMult
   rankCap:   rank => rank*10,
   rankUp: [  // index = current rank-1 ; gear = [tier(0-based), qty] list
-    { bucks:800,   gear:[[0,6]],            mins:5   },
-    { bucks:3500,  gear:[[1,8]],            mins:30  },
-    { bucks:12000, gear:[[2,10]],           mins:120 },
-    { bucks:40000, gear:[[3,10],[4,4]],     mins:480 },
+    { bucks:1200,  gear:[[0,6]],            mins:5   },
+    { bucks:5500,  gear:[[1,8]],            mins:30  },
+    { bucks:19000, gear:[[2,10]],           mins:120 },
+    { bucks:64000, gear:[[3,10],[4,4]],     mins:480 },
   ],
   awaken: { bucks:2500, gear:[[1,5]], mins:30, copies:1, minRank:2 },
   sigCopies: [1,1,2,2,3],                                   // copies for sig 1..5
   stadium: [ // index = current stadium lvl-1
-    { bucks:2000,  gear:[[0,10]],           mins:10  },
-    { bucks:8000,  gear:[[1,10]],           mins:60  },
-    { bucks:28000, gear:[[2,12]],           mins:240 },
-    { bucks:80000, gear:[[3,12],[4,2]],     mins:720 },
+    { bucks:3000,  gear:[[0,10]],           mins:10  },
+    { bucks:12000, gear:[[1,10]],           mins:60  },
+    { bucks:42000, gear:[[2,12]],           mins:240 },
+    { bucks:120000,gear:[[3,12],[4,2]],     mins:720 },
   ],
   stadiumNames: ['Sandlot Field','Little Bowl','Heights Stadium','Grand Gridiron','Palace of Pigskin'],
   plotsByLvl: [5,7,9,11,12],
@@ -202,14 +202,16 @@ const ECON = {
 };
 
 function speedCost(sec){ return Math.max(1, Math.ceil(sec/60 * ECON.speedCostPerMin)); }
+const hypeCost = i => ECON.gameHype + ECON.hypeStep*i;
 function rivalReward(i, win=true, stars=1){
-  const k = 1 + i*0.9;
   const m = win ? 1 : 0.3;
   const g = Math.min(4, Math.floor(i/2));
+  const gear = [];
+  if(win){ gear.push([g, 2 + (i%2)]); if(i >= 3) gear.push([Math.max(0,g-1), 2]); if(i >= 5) gear.push([Math.max(0,g-2), 2]); if(g === 4) gear[0][0] = 3; }
   return {
     bucks: Math.round((220 + 170*i + 40*i*i)*m),
     snacks: Math.round((120 + 90*i + 25*i*i)*m),
-    gear: win ? [[g, 2 + (i%2)], ...(i>=3 ? [[Math.max(0,g-1), 2]] : []), ...(i===7 ? [[4,1]] : [])] : [],
+    gear,
     firstStar: 5 + i, firstClear: 10 + 3*i,
   };
 }

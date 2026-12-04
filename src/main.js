@@ -7,7 +7,7 @@
   UI.go('town');
   Snd.music('off');
   document.addEventListener('visibilitychange', () => { Snd.visible && Snd.visible(!document.hidden); });
-  window.HMH = { Save, UI, UI2, FB, Packs, Snd, Art, CH, CHARS, RIVALS, ECON, PACKS, RAR, RULE_CARDS, MISSIONS, SLOTS, GEAR, S };
+  window.HMH = { Save, UI, UI2, FB, Packs, Snd, Art, CH, CHARS, RIVALS, ECON, PACKS, RAR, RULE_CARDS, hypeCost, MISSIONS, SLOTS, GEAR, S };
   const params = new URLSearchParams(location.search);
   const start = () => {
     UI.updateHUD();

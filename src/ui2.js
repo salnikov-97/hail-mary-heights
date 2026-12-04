@@ -59,14 +59,14 @@ const UI2 = (() => {
   function renderKick(){
     const k = $('#kick'); const s = S();
     if(selRival < 0 || !Save.unlocked(selRival)){ k.style.display = 'none'; return; }
-    const rv = RIVALS[selRival], can = s.res.hype >= ECON.gameHype;
+    const rv = RIVALS[selRival], can = s.res.hype >= hypeCost(selRival);
     k.style.display = 'flex';
-    k.innerHTML = `<div class="grow" style="color:#fff"><div class="lil" style="font-size:19px;text-shadow:0 2px 0 #000">vs ${rv.team}</div><div style="font-size:12px;opacity:.9">${rv.name} · 4 quarters · ~4 min</div></div><button class="btn lg ${can?'glow':'gray off'}" data-a="kick">KICK OFF<span class="cost ${can?'':'bad'}">${ic('hype',20)}${ECON.gameHype}</span></button>`;
+    k.innerHTML = `<div class="grow" style="color:#fff"><div class="lil" style="font-size:19px;text-shadow:0 2px 0 #000">vs ${rv.team}</div><div style="font-size:12px;opacity:.9">${rv.name} · 4 quarters · ~4 min</div></div><button class="btn lg ${can?'glow':'gray off'}" data-a="kick">KICK OFF<span class="cost ${can?'':'bad'}">${ic('hype',20)}${hypeCost(selRival)}</span></button>`;
   }
   function startMatch(i){
     const s = S();
-    if(s.res.hype < ECON.gameHype){ Snd.play('error'); UI.toast('Not enough Hype! Collect from gyms, radio shacks & cheer academies.', 'bad', 'hype'); return; }
-    Save.pay({ hype: ECON.gameHype });
+    if(s.res.hype < hypeCost(i)){ Snd.play('error'); UI.toast('Not enough Hype! Collect from gyms, radio shacks & cheer academies.', 'bad', 'hype'); return; }
+    Save.pay({ hype: hypeCost(i) });
     UI.updateHUD();
     FB.start(i, out => {
       UI.updateHUD(); renderPlay(); Snd.music('match');

@@ -77,11 +77,11 @@ Visible growth: building art gains awnings/lights → flags → gold trim → li
 
 | Layer | Source | Cost (Common ×1.0 … Mythic ×1.75) | Effect |
 |---|---|---|---|
-| **Level 1–50** | Snacks | 36 + 15·L Snacks per level (**20,139** total to 50) | +0.8 to each stat per level. Cap = 10 × Rank. Instant. |
-| **Rank 1–5** | Bucks + **Gear tier = current rank** + crew time | 800 / 3,500 / 12,000 / 40,000 Bucks (**56,300** total), 6×T1, 8×T2, 10×T3, 10×T4+4×T5, 5 min → 8 h | +2 stats, higher level cap, **their building upgrades** (more production, bigger storage, new art). Capped by Stadium level +1. |
+| **Level 1–50** | Snacks | 30 + 2.2·L^1.9 Snacks per level, cheap early and steep late (**63,751** total to 50) | +0.8 to each stat per level. Cap = 10 × Rank. Instant. |
+| **Rank 1–5** | Bucks + **Gear tier = current rank** + crew time | 1,200 / 5,500 / 19,000 / 64,000 Bucks (**89,700** total), 6×T1, 8×T2, 10×T3, 10×T4+4×T5, 5 min → 8 h | +2 stats, higher level cap, **their building upgrades** (more production, bigger storage, new art). Capped by Stadium level +1. |
 | **Awaken** | 1 spare copy + 2,500 Bucks + 5×T2, 30 min, needs Rank 2 | | Unlocks the **awakened ability** |
 | **Signature 1–5** | Spare copies: 1,1,2,2,3 (9 total) | | Scales one parameter of the base ability (see cast table) |
-| **Stadium 1–5** | Bucks + gear + time | 2,000 / 8,000 / 28,000 / 80,000 Bucks (**118,000**), 10m → 12h | +plots (5/7/9/11/12), rank cap, storage cap, visible stadium & decor |
+| **Stadium 1–5** | Bucks + gear + time | 3,000 / 12,000 / 42,000 / 120,000 Bucks (**177,000**), 10m → 12h | +plots (5/7/9/11/12), rank cap, storage cap, visible stadium & decor |
 
 **Duplicates are never wasted:** a duplicate = 1 *spare copy* (Awaken/Signature) + bonus gear **of the tier matching its rarity** (Common 3×T1, Rare 2×T2, Epic 2×T3, Legendary 1×T4, Mythic 1×T5) + bonus Snacks (60/120/250/500/900).
 
@@ -93,7 +93,7 @@ Visible growth: building art gains awnings/lights → flags → gold trim → li
 |---|---|---|---|
 | Resource 1 | **Bucks** | Car Wash, Speed Trap, Crosswalk HQ, Country Club; match wins | Ranks, awakenings, Stadium, Bench Packs |
 | Resource 2 | **Snacks** | Bakery, Bingo, Pizza Palace, Lemonade Empire; match wins; dupes | Leveling characters |
-| Resource 3 | **Hype** | Gym, Radio Shack, Cheer Academy, Clock Tower; 4 refunded per win | Kicking off a Game Day (10 Hype) |
+| Resource 3 | **Hype** | Gym, Radio Shack, Cheer Academy, Clock Tower; 4 refunded per win | Kicking off a Game Day (10 Hype, +3 per rival tier, so 10 → 31) |
 | Premium | **Nuggets** (golden chicken nuggets) | Daily login/missions, rival first-clears, tutorial; or bought | Packs, skins, speed-ups, 3rd crew |
 | Materials ×5 | **Gear T1–T5**: Duct Tape, Lucky Socks, Mouthguard, Foam Finger, Golden Whistle | Match wins (higher tier from harder rivals), duplicates, 3→1 crafting | Rank-ups (tier = rank), awakening, Stadium |
 
@@ -102,12 +102,12 @@ Visible growth: building art gains awnings/lights → flags → gold trim → li
 **Timers & crews:** 2 crews work in parallel (a 3rd is purchasable); rank-ups 5 min → 8 h, Stadium up to 12 h. **Speed-up price: 1 Nugget per 8 minutes** (1 h = 8, 8 h = 60, 24 h = 180).
 
 ### Free-path income (simulated: 3 check-ins/day, 8 Game Days/day, 70% win rate)
-| Stage | Bucks/day | Snacks/day | Hype/day | Games affordable/day |
+| Stage | Bucks/day | Snacks/day | Hype/day | Games affordable/day (avg 20 Hype) |
 |---|---|---|---|---|
-| Day 1 (4 starters, Rank 1) | 1,080 | 1,620 | 90 | 9 |
-| Week 1 (7 buildings, Rank 2) | 3,720 | 4,140 | 288 | 28 |
-| Month 1 (10 buildings, Rank 3) | 8,775 | 8,700 | 630 | 63 |
-| Month 3 (12 buildings, Rank 4–5) | 22,560 | 12,960 | 1,440 | 144 |
+| Day 1 (4 starters, Rank 1) | 1,080 | 1,620 | 90 | 4 (6+ on the cheap early rivals) |
+| Week 1 (7 buildings, Rank 2) | 3,720 | 4,140 | 288 | 14 |
+| Month 1 (10 buildings, Rank 3) | 8,775 | 8,700 | 630 | 31 |
+| Month 3 (12 buildings, Rank 4–5) | 22,560 | 12,960 | 1,440 | 72 |
 
 **Match rewards (per win):**
 | Rival | Rating (power) | Bucks | Snacks | Gear | Nuggets (first star / first clear) |
@@ -117,9 +117,11 @@ Visible growth: building art gains awnings/lights → flags → gold trim → li
 | 3 Lower Upper Tooting | 50 | 720 | 400 | 2×T2 | 7 / 16 |
 | 4 Sasquatch Falls | 57 | 1,090 | 615 | 3×T2, 2×T1 | 8 / 19 |
 | 5 Pickleburg | 64 | 1,540 | 880 | 2×T3, 2×T2 | 9 / 22 |
-| 6 Mount Gravy | 72 | 2,070 | 1,195 | 3×T3, 2×T2 | 10 / 25 |
-| 7 Saint Soggy | 81 | 2,680 | 1,560 | 2×T4, 2×T3 | 11 / 28 |
-| 8 Hoity-Toity Hills | 91 | 3,370 | 1,975 | 3×T4, 2×T3, 1×T5 | 12 / 31 |
+| 6 Mount Gravy | 72 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 10 / 25 |
+| 7 Saint Soggy | 81 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 11 / 28 |
+| 8 Hoity-Toity Hills | 91 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 12 / 31 |
+
+Every win drops its rival's main gear tier **plus the two tiers below it**, so a player who farms a strong rival still receives the lower tiers they need. **There is deliberately no T5 faucet from matches**: Golden Whistles come from crafting (3 → 1), Prime Time packs' duplicates and Mythic duplicates.
 
 Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. Losses pay 30% Bucks/Snacks, no gear.
 
@@ -128,7 +130,7 @@ Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. L
 
 ### Pacing checks (simulation, `tools/econ.js`)
 - Bot-played sweeps (`tools/stats.js`): the starter team (power ≈ 415) beats Mudflap, Cheddarton and Tooting (#1–3) comfortably, is roughly 50/50 against Pickleburg (#5) and loses to Mount Gravy / Saint Soggy / Hoity-Toity (#6–8). A roster at Level 20 beats Mount Gravy (#6) about 3 times in 4, while Hoity-Toity Hills (#8) is still a wall at Level 40 and wants a nearly maxed roster. **Upgrading visibly changes outcomes.** (A human steers better than the bot, so real thresholds sit slightly lower.)
-- One Common at Level 1→50 ≈ 2.3 days of Snacks at month-1 income; the whole roster ≈ 24 days of Snacks at month-3 income. Bucks, gear tiers and crew time (not Snacks) are the long pole, which is the point of five material tiers.
+- One Common at Level 1→50 ≈ 7.3 days of Snacks at month-1 income; the whole roster ≈ 77 days of Snacks at month-3 income. Bucks (rank-ups cost ~90K per character, Stadium 177K), five gear tiers and crew time pace the rest.
 - Prime Time Pack = 5 days of daily Nuggets · Content Pack = 30 days (24 with first-clears) · Third crew = 12 days.
 
 ---
@@ -214,7 +216,63 @@ Run locally: open `index.html`. Settings → **Pitch / Judge tools** has demo sh
 
 ## 10. Playtest log: three passes
 
-__PLAYTEST_LOG__
+Every pass was run at phone size (390×844 @2×, touch + mouse input through the real UI) with the console watched for errors, then fixed and re-tested. Tools live in `tools/` (headless-Chrome harness, bot sim, economy sim).
+
+### Pass 1: does the core loop run, and does it read on a phone?
+*Played:* a full new-player run (title → Biff's intro → collect → scripted first pack → Terry's building drops → first match → victory → level-up), forced pack openings at every rarity including a **Mythic and a Legendary walkout**, ~15 bot matches, one complete match through real touch input, and every screen at 360×640, 390×844, 412×915 and 1440×900.
+
+| Found | Fixed |
+|---|---|
+| Resource pills clipped big numbers ("10.0M"); two idle "Crew free" chips wasted the HUD | smaller icons, compact crew chip, K/M formatter |
+| Walkout name text overflowed and overlapped ("MAYOR DALTON BOONDOGGLE") | type size scales with name length |
+| Football sprites too small to read | ~25% bigger, heroes ringed in rarity colour |
+| Games ended 0–0 into overtime: runners started 5 yd deep and were tackled behind the line, man coverage had zero reaction lag | back moved up, earlier handoff, longer run blocks, AI runner ignores blocked defenders, coverage lag |
+| Formation stayed where the last play ended during quarter/kickoff banners and hid under the controls | formations reset at transitions, camera anchors raised, snap on big jumps |
+| Ability chips: labels clipped by the round mask, 8 chips cluttered the bar | labels moved below; only chips relevant to the side on the field; hidden during kicks/decrees |
+| Result card score layout broken; the Kick-Off bar covered the nav so you could not leave the League screen | rebuilt layout, bar lifted above the nav |
+| Tutorial's forced first pack overrode the demo "force Legendary" cheat | cheats win |
+| **Economy:** late income (35K Bucks/day) dwarfed costs, so resources would stop mattering | flatter production curve, steeper rank/stadium costs, 8 h free-pack timer, win meter 4 |
+
+### Pass 2: is it delightful, and does it hold up?
+*Added:* confetti + toast on Grand Openings and rank-ups, first-play hints (tap / drag / dive), touchdown catch-phrases, danger "!" over unblocked pass rushers, HUD scrim, building catch-phrases, reduced-motion support, favicon/manifest.
+*Played:* traced whole drives play by play, a 32-game randomised-roster bot sweep, a 41-effect audio smoke test, reload/offline-production checks, a **mid-pack reload** (the pull survives and the scene resumes).
+
+| Found | Fixed |
+|---|---|
+| **Incomplete passes never advanced the down** (trace showed `3&5 inc │ 3&5 inc │ 3&5`): a player could throw until someone was open | an incompletion burns a down like any play; Rewind prompts on it |
+| **Juke cooldown only ticked inside the bot**, so a human could juke once per carry | cooldowns tick for every player |
+| Four starter buildings fired "Grand Opening" toasts on first load | only pulled characters get an opening |
+| Level-5 stadium tucked under the HUD; its label collided with collect bubbles | top padding + label moved; building labels shortened |
+| iOS Safari risks | `roundRect` fallback, `dvh` fallback, audio unlocked on first tap, suspended when hidden |
+| Field-goal and punt screens still showed ability chips over the hint | chips refresh on every phase change |
+| Opponent offense too passive (runs +0.5 yd) so rivals never threatened | AI runners juke; rating ladder nudged |
+
+### Pass 3: break it
+*Ran:* a **14-day free-path career bot** through the real game code (3 check-ins/day: collect, claim free packs, open, auto-upgrade, play bot matches), 12 per-ability assertions (twin clone, pizza lure, hot-route drag, lateral, sack → rewind, all 5 decree cards, puddle + dog), 14 progression/store assertions (rank-up → speed-up → awaken → signature → skin → stadium → lineup → bundle checkout → crew → missions), 32 randomised-roster and 9 full-cast bot matches, and the live public URL.
+
+| Found | Fixed |
+|---|---|
+| **Speed-up closed the character sheet** (the job-done event re-rendered it before the click handler looked at where it was) | context captured first; the sheet refreshes in place |
+| Walkout name vanished the moment the info panel appeared | name stays with the panel |
+| Two 404s on the public URL (favicon/touch icon) | inline icons + manifest |
+| Judge tooling gap: no way to demo the Mythic quickly | Settings → Pitch / Judge tools (force Legendary/Mythic/Epic, +packs, +Nuggets, skip time, unlock rivals) |
+| **Career bot v1 exposed a broken economy:** by day 6 Snacks hit the 160K cap (every character max-level in a week, nothing else to spend on), Hype piled up unused, Tier-2 gear starved (3-5 in stock) while Tier-5 flooded to 60 (T4 surplus crafted upward), five characters were stuck at Rank 2 and the rest were Rank 5 with Stadium 4 by day 14 | steeper late level costs (cheap early, 63.7K Snacks to Lv50), rank-up Bucks ×1.6, Stadium ×1.5, every win drops its main gear tier **plus the two below it**, no T5 faucet from matches, Hype cost rises 10 → 31 with rival strength |
+
+**Career bot, before vs after the rebalance (14 days, 3 check-ins/day, 9 games/day, auto-upgrade, free path only):**
+
+| | v1 (before) | v2 (after) |
+|---|---|---|
+| Snack stock on day 12 | 160,000 (capped, nothing to spend it on) | 1,328 (Snacks are the binding resource) |
+| Gear on day 14 (T1/T2/T3/T4/T5) | 16 / 4 / 15 / 14 / **60** | 16 / 15 / 15 / 16 / 72 (T5 needed ≈ 50 in total, so no longer a gate) |
+| Roster ranks on day 14 | five at Rank 5, five stuck at Rank 2 | eleven at Rank 4, one at 3 |
+| Stadium / max level | 4 / 50 by day 7 | 4 / 40 on day 14 |
+| Characters / Legendaries / Mythic | 10 / 1 / no | 12 / 2 / yes (lucky pulls: pity guarantees apply) |
+| Rival league | all 8 cleared day 4, 23/24 stars | all 8 cleared day 5, **24/24 stars on day 8** |
+| Bot win rate | 87% (110/126) | 83% (104/126) |
+| Soft-locks / exceptions | none | none |
+
+Reading it honestly: an *optimising bot that plays 9 games a day* clears the 8-town Season-1 league in about a week. That is intended: it is exactly when **Season 2 unlocks free** (the "Content Pack" pre-order only buys it early), and the long tail (rank-ups cost ~90K Bucks per character, 177K for the Stadium, five gear tiers) keeps upgrading as the loop for months.
+
 
 ## 11. Honest limitations
 - Season 2 is a storefront and design, not content; checkout is simulated; no networking/PvP; sound is synthesized (no recorded commentary); tuned by bot simulation plus hands-on play, not by a live population.
