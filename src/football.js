@@ -159,7 +159,7 @@ const FB = (() => {
     G.phase = 'live'; G.firstPlay = false; Snd.play('hike');
     newPlay(kind, call); updChips();
     const off0 = G.poss === 0, k = off0 ? (kind === 'run' ? 'run' : 'pass') : 'def';
-    if(!G.hints[k] && !G.opt.bot){ G.hints[k] = 1; hint(k === 'pass' ? 'TAP a receiver to throw! Rings show who is open. Ball is thrown ahead of them.' : k === 'run' ? 'DRAG to steer the runner. TAP to JUKE a defender!' : 'DRAG to steer the green-arrow defender. TAP to DIVE and tackle!'); after(4.2, () => hint('')); }
+    if(!G.hints[k] && !G.opt.bot){ G.hints[k] = 1; hint(k === 'pass' ? (G.has('wanda') ? 'TAP a receiver to throw, or DRAG from one to redraw his route (Wanda)!' : 'TAP a receiver to throw! Rings show who is open. Red ! = pass rusher.') : k === 'run' ? 'DRAG to steer the runner. TAP to JUKE a defender!' : 'DRAG to steer the green-arrow defender. TAP to DIVE and tackle!'); after(4.2, () => hint('')); }
   }
 
   /* ---------- formation / play setup ---------- */
@@ -238,7 +238,7 @@ const FB = (() => {
     if(!P.snapT){ P.snapT = 1; }
     const t = P.t, d = P.d, E = P.ents, off = P.off, df = P.df;
     if(!G.drive.freeze && !G.ot || G.ot) { if(!G.drive.freeze) G.qt -= dt; }
-    for(const e of E){ e.stun = Math.max(0, e.stun - dt); e.frozen = Math.max(0, e.frozen - dt); e.evade = Math.max(0, e.evade - dt); e.boost = e.boost > 0 && e.boost < 50 ? e.boost - dt : e.boost; e.tkCd = Math.max(0, e.tkCd - dt); if(e.lureT > 0){ e.lureT -= dt; if(e.lureT <= 0) e.lure = null; } e.slow = Math.min(1, e.slow + dt*1.2); }
+    for(const e of E){ e.stun = Math.max(0, e.stun - dt); e.frozen = Math.max(0, e.frozen - dt); e.evade = Math.max(0, e.evade - dt); e.boost = e.boost > 0 && e.boost < 50 ? e.boost - dt : e.boost; e.tkCd = Math.max(0, e.tkCd - dt); e.jukeCd = Math.max(0, (e.jukeCd||0) - dt); e.noJuke = Math.max(0, (e.noJuke||0) - dt); if(e.lureT > 0){ e.lureT -= dt; if(e.lureT <= 0) e.lure = null; } e.slow = Math.min(1, e.slow + dt*1.2); }
     /* puddles */
     for(const pd of P.puddles){ pd.life -= dt; for(const e of E){ if(e.team === P.off && !pd.who.includes(e) && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r){ pd.who.push(e); if(pd.slow){ e.slowPd = pd; } else { e.stun = Math.max(e.stun, 1.1); e.slow = .25; popAt(e.x, e.y, 'WHOA!', '#6ed0ff'); Snd.play('slide'); } } if(e.slowPd === pd && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r) e.slow = Math.min(e.slow, .65); } }
     P.puddles = P.puddles.filter(p => p.life > 0);
@@ -325,6 +325,7 @@ const FB = (() => {
       const j = G.joy; if(j && Math.hypot(j.x, j.y) > .2){ tx = c.x + j.x*10; ty = c.y + j.y*10; mul = 1.0; }
       else { tx = c.x + (c.vx||0)*.05; ty = c.y + d*10; mul = .98; if(P.t < .8 && P.run) tx = c.x + (c.x < 15 ? 1 : -1)*2; }
     } else { const v = aiCarrierDir(c); tx = c.x + v.x*10; ty = c.y + v.y*10; mul = .97; }
+    if(!(c.team === 0 && (user || G.bot)) || c.autoAI){ const thr = P.ents.find(e => e.team !== c.team && e.stun <= 0 && D(e, c) < 2.0); if(thr && c.jukeCd <= 0 && Math.random() < dt*2.4){ c.jukeCd = 1.4; c.evade = .35; c.vx += (thr.x < c.x ? 1 : -1)*7; P.ents.forEach(e => { if(e.team !== c.team && D(e, c) < 2.2) e.stun = Math.max(e.stun, .25); }); } }
     if(c.shrugging) mul *= .8;
     if(c.team === 1 && c.hero){}
     moveTo(c, clamp(tx, 0, FW), ty, mul, dt, 10);
@@ -490,7 +491,8 @@ const FB = (() => {
     }
     if(out === 'catch'){
       P.carrier = rec; rec.carrying = true; rec.route = []; P.caught = true; rec.free = true; Snd.play('catch'); popAt(rec.x, rec.y + 1.5, rec.hero ? 'CAUGHT!' : 'CATCH', '#fff');
-      slowMo(.5, .22); if(rec.hero && off === 0) { /* twin/hero hype */ }
+      slowMo(.5, .22);
+      if(off === 0 && !G.opt.bot){ if(G.has('timmy') && !G.hints.lat){ G.hints.lat = 1; hint('Timmy says: TAP a teammate to LATERAL the ball!'); after(3.4, () => hint('')); } else if(rec.cid === 'twins' && G.aw('twins') && !G.hints.swap){ G.hints.swap = 1; hint('TAP to SWITCHEROO with your twin!'); after(3.4, () => hint('')); } }
     } else if(out === 'int'){
       const def = defs[0] || P.ents.filter(e => e.team === df).sort((a,b2) => D(a,land) - D(b2,land))[0];
       G.stats[off === 0 ? 'turn' : 'ints']++; Snd.play('pick'); shake(10); popAt(def.x, def.y + 1.5, 'INTERCEPTED!', '#ff4d6d');
@@ -568,7 +570,7 @@ const FB = (() => {
     const clockRun = r.type === 'inc' ? 1.5 : r.type === 'oob' ? 1 : 3;
     G.qt -= clockRun; G.canRewind = false;
     const flip = (team, y, label) => { G.poss = team; G.los = clamp(y, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; };
-    const wasMe = off === 0;
+    const wasMe = off === 0; if(r.type === 'inc') r.y = G.los;
     const iF = P.intercepted ? 1 : 0;
     if(P.intercepted){ /* possession already flipped during play: ball spot = tackle */
       G.los = clamp(r.y, 11, 109); setDown(1, 10); text = r.type === 'td' ? '' : 'TURNOVER!'; col = '#ff4d6d'; sub = `Ball at ${spotLabel()}`; G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; G.canRewind = off === 1 ? false : true;
@@ -578,13 +580,13 @@ const FB = (() => {
     else if(r.type === 'td'){ sub = `+${r.pts} points`; G.canRewind = r.team === 1; }
     else if(r.type === 'pat2'){ text = '2-POINT GOOD!'; col = '#ffd23a'; }
     else if(!P.intercepted){
-      if(r.type === 'inc'){ text = 'INCOMPLETE'; col = '#ffd0d0'; }
-      else if(r.type === 'fumble'){ const rec = r.recover; flip(rec.team, r.y); text = 'FUMBLE! TURNOVER'; col = '#ff4d6d'; Snd.play(rec.team === 0 ? 'cheer' : 'boo'); G.canRewind = rec.team === 1; }
+      if(r.type === 'fumble'){ const rec = r.recover; flip(rec.team, r.y); text = 'FUMBLE! TURNOVER'; col = '#ff4d6d'; Snd.play(rec.team === 0 ? 'cheer' : 'boo'); G.canRewind = rec.team === 1; }
       else {
         const spot = r.type === 'sack' ? r.y : r.y; gain = (spot - startLos)*d; if(r.type === 'sack') gain = (spot - startLos)*d;
         G.los = clamp(spot, 10.5, 109.5);
         const first = gain >= G.toGo - .01 && wasMe === (G.poss === 0);
-        if(r.type === 'sack'){ text = 'SACK!'; col = '#ff4d6d'; sub = `${Math.round(gain)} yds`; if(wasMe) G.canRewind = true; }
+        if(r.type === 'inc'){ text = 'INCOMPLETE'; col = '#ffd0d0'; if(wasMe) G.canRewind = true; }
+        else if(r.type === 'sack'){ text = 'SACK!'; col = '#ff4d6d'; sub = `${Math.round(gain)} yds`; if(wasMe) G.canRewind = true; }
         else { text = gain >= 0 ? `+${Math.round(gain)} YDS` : `${Math.round(gain)} YDS`; if(Math.round(gain) >= 20) text = 'BIG PLAY! +' + Math.round(gain); col = gain >= 10 ? '#9bff9b' : '#fff'; if(wasMe ? gain < 3 : gain >= 12) G.canRewind = true; }
         if(first){ sub = (sub ? sub + ' · ' : '') + 'FIRST DOWN!'; setDown(1, 10); Snd.play('cheer', .5); }
         else { const dn = G.fifth ? G.down : G.down + 1; if(G.fifth) sub = 'Fifth Down! Replay the down.'; G.toGo = Math.max(1, G.toGo - Math.round(gain)); G.down = dn; if(G.down > 4){ flip(1 - off, G.los); text = 'TURNOVER ON DOWNS'; col = '#ff4d6d'; sub = `Ball at ${spotLabel()}`; G.stats.turn += wasMe ? 1 : 0; Snd.play(wasMe ? 'boo' : 'cheer'); G.canRewind = wasMe; } else { G.fdY = G.los + d*G.toGo; if(G.goalToGo || (G.toGo > yToGoal())){ G.toGo = Math.max(1, Math.round(yToGoal())); } } }
@@ -598,7 +600,7 @@ const FB = (() => {
     else if(G.sit.biff > 0) G.sit.biff--;
     if(G.flus > 0 && off === 1) G.flus--; else if(G.flus > 0 && off === 0 && !(r.type === 'sack')) { }
     G.ab.forEach(a => { if(a.cd > 0 && !(a.id === 'biff' && P.biffUsed)) a.cd--; });
-    G.play.gain = gain; (G.stats.log = G.stats.log || []).push({ off:off, kind:P.kind, type:r.type, gain:Math.round(gain), t:+P.t.toFixed(1), thrown:P.thrown, caught:!!P.caught }); Snd.play('whistle');
+    G.play.gain = gain; (G.stats.log = G.stats.log || []).push({ off:off, down:G.snapShot && G.snapShot.down, toGo:G.snapShot && G.snapShot.toGo, los:G.snapShot && Math.round(G.snapShot.los), kind:P.kind, type:r.type, gain:Math.round(gain), t:+P.t.toFixed(1), thrown:P.thrown, caught:!!P.caught }); Snd.play('whistle');
     if(r.type !== 'td' && !(r.type === 'pat2')) showBanner(text, sub, 1.3, col);
     else showBanner(text || 'TOUCHDOWN!', sub, 1.7, col);
     if(r.type === 'pat2' && !r.good) showBanner('NO GOOD', '', 1.3);
@@ -644,14 +646,14 @@ const FB = (() => {
   /* ---------- special teams ---------- */
   function fgRange(){ const k = heroOf('K'), pw = k ? k.st.pwr : G.fill; return 26 + pw*.42 + (k && k.cid === 'dottie' ? 8 : 0); }
   function doPunt(team){
-    G.phase = 'special'; const d = team === 0 ? 1 : -1; Snd.play('kick'); showBanner('PUNT!', '', 1.2);
+    G.phase = 'special'; updChips(); const d = team === 0 ? 1 : -1; Snd.play('kick'); showBanner('PUNT!', '', 1.2);
     let ny = G.los + d*(37 + rnd(-6, 8)); const tb = team === 0 ? ny >= 110 : ny <= 10; if(tb) ny = team === 0 ? 90 : 30;
     after(1.4, () => { G.poss = 1 - team; G.los = clamp(ny, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; if(tb) showBanner('TOUCHBACK', '', 1); updHUD(); after(tb ? 1.1 : .1, () => G.qt <= 0 ? quarterEnd() : precall()); });
   }
   function doFG(team){
     const dist = (team === 0 ? 110 - G.los : G.los - 10) + 17;
     if(team === 1 || G.bot){ const range = team === 1 ? 28 + G.rv.rating*.4 : fgRange(); const p = clamp(.96 - Math.max(0, dist - 28)*.012 - Math.max(0, dist - range)*.05, .08, .95); return fgResult(team, dist, Math.random() < p); }
-    const k = heroOf('K'), dot = k && k.cid === 'dottie'; G.phase = 'kick';
+    const k = heroOf('K'), dot = k && k.cid === 'dottie'; G.phase = 'kick'; updChips();
     const range = fgRange(); const win = clamp((.065 + (k ? k.st.skl : G.fill)*.0011)*(1.35 - dist/85)*(dot ? CH.dottie.sig.vals[G.sg('dottie')] : 1), .035, .3);
     const far = dist > range;
     const row = $('#callrow'); row.innerHTML = `<div style="width:100%;color:#fff;text-align:center"><div class="lil" style="font-size:20px;text-shadow:0 2px 0 #000;margin-bottom:6px">${Math.round(dist)}-YARD FIELD GOAL${far ? ' (out of range!)' : ''}</div><div id="kmeter" style="position:relative;height:34px;margin:0 14px;border:4px solid #2a1a33;border-radius:20px;background:linear-gradient(90deg,#c0203a,#ffb000 30%,#3fd06a 50%,#ffb000 70%,#c0203a);overflow:hidden"><div style="position:absolute;left:${50 - win*50}%;width:${win*100}%;top:0;bottom:0;background:rgba(255,255,255,.55);border-left:3px solid #fff;border-right:3px solid #fff"></div><div id="kcur" style="position:absolute;top:-2px;bottom:-2px;width:8px;background:#2a1a33;left:0"></div></div><button class="btn lg green" id="kbtn" style="margin-top:10px">KICK!</button></div>`;
@@ -662,7 +664,7 @@ const FB = (() => {
     $('#kbtn').onclick = () => { if(stopped) return; stopped = true; Snd.play('kick'); const err = Math.abs(pos - .5)*2; const ok = err <= win && !far || (far && err <= win*.5 && Math.random() < .6); $('#callrow').innerHTML = ''; hint(''); fgResult(0, dist, ok, err); };
   }
   function fgResult(team, dist, good, err){
-    G.phase = 'special'; $('#callrow').innerHTML = ''; hint(''); Snd.play('kick');
+    G.phase = 'special'; updChips(); $('#callrow').innerHTML = ''; hint(''); Snd.play('kick');
     const k = heroOf('K'), bonus = team === 0 && good && dist >= 45 && k && k.cid === 'dottie' && G.aw('dottie');
     if(good){ const pts = bonus ? 4 : 3; G.score[team] += pts; showBanner(bonus ? 'FIELD GOAL! +4' : 'FIELD GOAL!', bonus ? 'Nana\'s Hip Replacement Hype!' : `${Math.round(dist)} yards`, 1.6, '#ffd23a'); Snd.play('fg'); Snd.roar(team === 0 ? .9 : .4); if(bonus) UI.toast('<b>Nana Dottie:</b> That was for the bingo girls!');
       updHUD(); if(G.ot) return after(1.7, endMatch); after(1.8, () => kickoff(1 - team)); }
@@ -701,7 +703,7 @@ const FB = (() => {
 
   /* ================= effects & HUD ================= */
   function popAt(x, y, txt, col = '#fff'){ G.pops.push({ x, y, txt, col, t:0 }); }
-  function shake(m){ G.shake = Math.max(G.shake, m); }
+  function shake(m){ G.shake = Math.max(G.shake, REDUCED ? m*.25 : m); }
   function showBanner(t, sub = '', dur = 1.4, col = '#fff'){
     const b = document.createElement('div'); b.className = 'banner in'; b.style.color = col === '#fff' ? '#fff' : col; b.style.animationDuration = dur + 's'; b.innerHTML = t + (sub ? `<small>${sub}</small>` : '');
     hud.appendChild(b); setTimeout(() => b.remove(), dur*1000/(G.speed || 1) + 100);
@@ -797,7 +799,6 @@ const FB = (() => {
     }
     if(P.carrier && P.carrier.team === 0){ const v = aiCarrierDir(P.carrier); G.joy = { x:v.x, y:v.y }; const near = P.ents.some(e => e.team === 1 && D(e, P.carrier) < 2.4 && e.stun <= 0); if(near && Math.random() < .03 && !P.carrier.jukeCd){ juke(); } }
     else if(P.df === 0 && P.ctrl){ const tg = P.carrier || P.qb; G.joy = null; if(D(P.ctrl, tg) < 3.2 && Math.random() < .08) dive(); }
-    if(P.carrier) P.carrier.jukeCd = Math.max(0, (P.carrier.jukeCd || 0) - dt);
     for(const a of G.ab){ if(a.id !== 'rewind' && a.id !== 'mayor' && a.id !== 'biff' && abReady(a) && Math.random() < .02) useAbility(a.id); }
   }
   function botDefend(e, dt){ const P = G.play, tg = P.carrier || (P.ball && !P.ball.done ? { x:P.ball.tx, y:P.ball.ty } : P.qb); moveTo(e, tg.x, tg.y, .98, dt, 10); }
@@ -809,7 +810,7 @@ const FB = (() => {
     for(const t of G.timers.slice()){ t.left -= dt; if(t.left <= 0){ G.timers.splice(G.timers.indexOf(t), 1); t.fn(); } }
     if(G.slowT > 0){ G.slowT -= dt; if(G.slowT <= 0) G.slow = 1; }
     const sdt = dt * (G.slowT > 0 ? G.slow : 1); acc += sdt; let n = 0;
-    while(acc >= STEP && n < 30){ acc -= STEP; n++; if(G.phase === 'live') stepPlay(STEP); }
+    while(acc >= STEP && n < (G.opt.bot ? 900 : 30)){ acc -= STEP; n++; if(G.phase === 'live') stepPlay(STEP); }
     if(G.phase === 'live') botHook(dt);
     /* clock end mid-play: keep running to end of play */
     G.pops.forEach(p => p.t += dt); G.pops = G.pops.filter(p => p.t < 1.4);
@@ -817,7 +818,7 @@ const FB = (() => {
     G.shake = Math.max(0, G.shake - 50*dt - G.shake*dt*3);
     if(!G.bot) wrap.style.transform = G.shake > .3 ? `translate(${(Math.random()-.5)*G.shake}px,${(Math.random()-.5)*G.shake}px)` : '';
     if(G.phase === 'live' && Math.floor(G.t*4) !== G.lastClk){ G.lastClk = Math.floor(G.t*4); updHUD(); updChipsMaybe(); }
-    if(!G.bot || G.t % 1 < .5 || true) render(dt);
+    if(!G.opt.bot) render(dt);
   }
   function botHook(dt){ if(G.bot) botTick(dt); }
   let chipSig = '';
@@ -922,7 +923,7 @@ const FB = (() => {
       if(G.has('terry') && info && info.best){ g.font = '20px Lilita One'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 4; g.textAlign = 'center'; g.strokeText('★', x, y - s*3.0); g.fillText('★', x, y - s*3.0); }
       if(e.route && e.route.length){ g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4,5]); g.beginPath(); g.moveTo(x, y); for(const w of e.route) g.lineTo(wx(w.x), wy(w.y)); g.stroke(); g.setLineDash([]); }
     }
-    if(P && P.reveal && P.off === 0 && e.blitz && e.team === 1 && P.t < .2){ }
+    if(P && P.off === 0 && P.pass && !P.thrown && !P.over && e.team === 1 && e.rush && !e.eng && e.stun <= 0 && P.t > 0.2 && D(e, P.qb) < 7){ const pr = 1 + Math.sin(G.t*14)*.12; g.save(); g.translate(x, y - s*2.9); g.scale(pr, pr); g.fillStyle = '#ff2f4f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '16px Lilita One'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, 1); g.restore(); }
     if(G.has && G.has('terry') && G.aw('terry') && G.phase === 'precall' && G.poss === 0 && e.team === 1 && e.role === 'LB'){ const bl = G.rv.blitz > .15; g.font = '22px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#ff3a4a'; g.strokeStyle = '#fff'; g.lineWidth = 4; if(bl){ g.strokeText('!', x, y - s*2.7); g.fillText('!', x, y - s*2.7); } }
   }
   function openness(P, e){

@@ -312,3 +312,6 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .bld.up{animation:bldup .8s}@keyframes bldup{0%{transform:translate(-50%,-100%) scale(1)}35%{transform:translate(-50%,-108%) scale(1.14)}100%{transform:translate(-50%,-100%) scale(1)}}
 #world > :not(svg.bg){margin-top:var(--tp,0px)}
 .stad .blabel{bottom:2px!important}
+
+.hud::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(130px + var(--safe-t));background:linear-gradient(rgba(18,10,38,.78),rgba(18,10,38,.45) 60%,rgba(18,10,38,0));pointer-events:none;z-index:-1}
+#town .hud::before{opacity:.55}

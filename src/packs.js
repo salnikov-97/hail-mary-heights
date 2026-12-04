@@ -68,7 +68,7 @@ const Packs = (() => {
       if(tier >= 3) for(let i=0;i<6;i++) flashes.push({ x:Math.random()*W, y:H*.55 + Math.random()*H*.35, t:Math.random()*.4 });
     } else { doPop(); }
   }
-  function shake(m){ shakeMag = Math.max(shakeMag, m); }
+  function shake(m){ shakeMag = Math.max(shakeMag, REDUCED ? m*.25 : m); }
   function burst(x, y, n, col, sp, type='spark'){
     for(let i=0;i<n;i++){ const a = Math.random()*Math.PI*2, v = sp*(.3 + Math.random()*.9); particles.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 40, g: 260, life:.6 + Math.random()*.7, max:1.3, size:2 + Math.random()*4, col, type }); }
   }
@@ -243,7 +243,8 @@ const Packs = (() => {
     $('#wotxt').innerHTML = `<style>@keyframes slam{0%{transform:translateY(-120px) scale(3);opacity:0}60%{transform:translateY(8px) scale(.9);opacity:1}100%{transform:none;opacity:1}}</style>
       <div style="font:400 ${Math.round(clamp(W*.9/(Math.max(first.length,4)*.78), 22, 54))}px/1 Bungee,Lilita One;color:#fff;-webkit-text-stroke:7px #000;paint-order:stroke fill;text-shadow:0 6px 0 #000;white-space:nowrap">${letters(first.toUpperCase(), .1)}</div>
       <div style="font:400 ${Math.round(clamp(W*.9/(Math.max(second.length,4)*.78), 20, 46))}px/1.05 Bungee,Lilita One;color:${c[0]};-webkit-text-stroke:6px #000;paint-order:stroke fill;text-shadow:0 5px 0 #000;margin-top:2px;white-space:nowrap">${letters(second.toUpperCase(), .35)}</div>
-      <div class="lil" style="margin-top:8px;font-size:18px;color:#fff;-webkit-text-stroke:4px #000;paint-order:stroke fill;animation:fade .6s 1s both">${ch.title.toUpperCase()}</div>`;
+      <div class="lil" style="margin-top:8px;font-size:18px;color:#fff;-webkit-text-stroke:4px #000;paint-order:stroke fill;animation:fade .6s 1s both">${ch.title.toUpperCase()}</div>
+      <div style="margin:8px auto 0;max-width:86%;font:600 15px/1.2 Fredoka;font-style:italic;color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000;animation:fade .6s 1.5s both">"${ch.quote}"</div>`;
     setTimeout(() => { if(phase === 'walkout') showCard(true); }, 2600);
   }
   function drawHeroScene(dt){
@@ -287,14 +288,15 @@ const Packs = (() => {
     const info = ch.rar >= 0;
     if(!wasWo){ confetti(ch.rar >= 2 ? 70 : 24); if(ch.rar < 3) Snd.play('stinger', ch.rar); }
     particles.forEach(p => { if(p.type === 'star') p.life = 0; });
-    $('#wotxt') && ($('#wotxt').innerHTML = ''); $('#pkskip') && $('#pkskip').remove();
+    if(!wasWo && $('#wotxt')) $('#wotxt').innerHTML = ''; $('#pkskip') && $('#pkskip').remove();
     const inv = S().packs.inv, again = inv[res.type] > 0 || (res.type === 'game' && S().packs.free.n > 0);
     const aw = ch.ab, abBox = res.isNew
       ? `<div class="abbox"><div class="aic">${ic(aw.icon, 32)}</div><div><b>${ch.rar >= 2 ? 'GAME-CHANGER: ' : 'ABILITY: '}${aw.name}</b><span>${sigText(ch, 0).slice(0, 118)}${sigText(ch, 0).length > 118 ? '…' : ''}</span></div></div>`
       : `<div class="dupebox"><b>DUPLICATE!</b> ${sk.copies} spare cop${sk.copies > 1 ? 'ies' : 'y'} stored.<br>Bonus: ${ic('gear'+(res.dupe.gear[0]+1), 18)}×${res.dupe.gear[1]} &nbsp; ${ic('snacks', 18)}${res.dupe.snacks}<br><span class="mut">${!sk.awk ? 'Spend 1 copy to Awaken at Rank 2.' : sk.sig < 5 ? `Next Signature level costs ${ECON.sigCopies[sk.sig]}.` : 'Signature maxed!'}</span></div>`;
     const card = `<div class="rcardbig r${ch.rar}" style="--gl:${c.c};background:#222"><div class="art rbg${ch.rar}">${ch.rar >= 2 ? '<div class="rays"></div>' : ''}<img src="${Art.char(res.cid, sk.skin)}"></div><div class="info"><span class="rchip rc${ch.rar}" style="margin-bottom:3px">${c.n.toUpperCase()}</span><b>${ch.name}</b><i>${ch.pos} · ${ch.title}</i></div>${res.isNew ? '<div class="newtag">NEW!</div>' : ''}${ch.rar >= 3 ? '<div class="shine"></div>' : ''}</div>`;
     const heroMode = wasWo;
-    hud.innerHTML = `<div class="reveal" style="${heroMode ? 'justify-content:flex-end;padding-bottom:calc(20px + var(--safe-b))' : ''}">${heroMode ? '' : card}${abBox}<div class="row" style="width:min(86%,330px)"><button class="btn lg grow" id="pkok">${res.isNew ? 'AWESOME!' : 'COLLECT'}</button>${again ? '<button class="btn blue" id="pkagain">Open<br>another</button>' : ''}</div>${!res.isNew || true ? `<button class="btn sm gray" id="pkview">View ${ch.short}</button>` : ''}</div>`;
+    const panel = `<div class="reveal" style="${heroMode ? 'justify-content:flex-end;padding-bottom:calc(20px + var(--safe-b))' : ''}">${heroMode ? '' : card}${abBox}<div class="row" style="width:min(86%,330px)"><button class="btn lg grow" id="pkok">${res.isNew ? 'AWESOME!' : 'COLLECT'}</button>${again ? '<button class="btn blue" id="pkagain">Open<br>another</button>' : ''}</div><button class="btn sm gray" id="pkview">View ${ch.short}</button></div>`;
+    if(heroMode) hud.insertAdjacentHTML('beforeend', panel); else hud.innerHTML = panel;
     $('#pkok').onclick = () => { Snd.play('tap'); finish(false); };
     if($('#pkagain')) $('#pkagain').onclick = () => { Snd.play('tap'); finish(true); };
     $('#pkview').onclick = () => { Snd.play('tap'); finish(false, res.cid); };

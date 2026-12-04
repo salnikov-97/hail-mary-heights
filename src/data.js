@@ -136,7 +136,7 @@ const CHARS = [
    lines:["I'd like to thank... me.","Pardon the interruption: I'm in charge.","Photo op! Everybody smile!"],
    ab:{ name:'Executive Order', kind:'live', icon:'gavel', cd:0,
         desc:'ONCE PER HALF: sign a decree that rewrites the rules. Pick 1 of {sig} random Rule Cards: Fifth Down, Eminent Domain, Ref Appreciation Day, Filibuster, Tax Cut...' },
-   aw:{ name:'Landslide Election', desc:'Executive Order can be signed TWICE per half, and every card also drops a shower of campaign confetti (+Hype for the next drive).' },
+   aw:{ name:'Landslide Election', desc:'Executive Order can be signed TWICE per half, and every decree comes with a shower of campaign confetti. (The crowd eats it up.)' },
    sig:{ label:'Rule Cards offered', vals:[3,3,3,4,4,5] } },
 ];
 const CH = Object.fromEntries(CHARS.map(c => [c.id, c]));
@@ -154,11 +154,11 @@ const RULE_CARDS = [
 
 /* ---------- rivals ---------- */
 const RIVALS = [
-  { id:'mudflap',  name:'Mudflap Meadows',      team:'Mudhens',      rating:34, col:['#8a5a34','#ffd95e'], pass:.45, blitz:.04, blurb:'More chickens than people. The people are chickens too.' },
-  { id:'cheddar',  name:'Port Cheddarton',      team:'Curds',        rating:41, col:['#ff9d2e','#fff3c4'], pass:.5,  blitz:.12, blurb:'Smells great, hits harder. Gouda luck.' },
-  { id:'tooting',  name:'Lower Upper Tooting',  team:'Tubas',        rating:48, col:['#c9a227','#2ea4a8'], pass:.7,  blitz:.1,  blurb:'Pass-happy marching band with a surprisingly deep bench.' },
-  { id:'sasquatch',name:'Sasquatch Falls',      team:'Squatches',    rating:55, col:['#2f6b3a','#efe4c4'], pass:.3,  blitz:.2,  blurb:'Nobody has ever seen their sideline. Only their linemen.' },
-  { id:'pickle',   name:'Pickleburg',           team:'Brine Kings',  rating:63, col:['#4fae3a','#d8ff6a'], pass:.55, blitz:.28, blurb:'In a pickle? That\'s their whole defense.' },
+  { id:'mudflap',  name:'Mudflap Meadows',      team:'Mudhens',      rating:38, col:['#8a5a34','#ffd95e'], pass:.45, blitz:.04, blurb:'More chickens than people. The people are chickens too.' },
+  { id:'cheddar',  name:'Port Cheddarton',      team:'Curds',        rating:44, col:['#ff9d2e','#fff3c4'], pass:.5,  blitz:.12, blurb:'Smells great, hits harder. Gouda luck.' },
+  { id:'tooting',  name:'Lower Upper Tooting',  team:'Tubas',        rating:50, col:['#c9a227','#2ea4a8'], pass:.7,  blitz:.1,  blurb:'Pass-happy marching band with a surprisingly deep bench.' },
+  { id:'sasquatch',name:'Sasquatch Falls',      team:'Squatches',    rating:57, col:['#2f6b3a','#efe4c4'], pass:.3,  blitz:.2,  blurb:'Nobody has ever seen their sideline. Only their linemen.' },
+  { id:'pickle',   name:'Pickleburg',           team:'Brine Kings',  rating:64, col:['#4fae3a','#d8ff6a'], pass:.55, blitz:.28, blurb:'In a pickle? That\'s their whole defense.' },
   { id:'gravy',    name:'Mount Gravy',          team:'Gravy Train',  rating:72, col:['#b0743a','#fff0c8'], pass:.5,  blitz:.22, blurb:'Thick, rich, and impossible to tackle when it gets going.' },
   { id:'soggy',    name:'Saint Soggy',          team:'Soggy Bottoms',rating:81, col:['#2b6fd0','#8fe6ff'], pass:.6,  blitz:.4,  blurb:'Always raining. Always blitzing. Always damp.' },
   { id:'hoity',    name:'Hoity-Toity Hills',    team:'Gilded Snobs', rating:91, col:['#6a2fd0','#ffd23a'], pass:.6,  blitz:.3,  blurb:'They have a butler for every position. Even kicker.' },
@@ -258,6 +258,7 @@ const fmtT = s => {
   if (m) return m+'m '+(x<10?'0':'')+x+'s';
   return x+'s';
 };
+const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const lerp = (a,b,t) => a+(b-a)*t;
 const rnd = (a,b) => a + Math.random()*(b-a);

@@ -360,7 +360,7 @@ const UI = (() => {
       case 'gostore': go('store'); break;
       case 'goteam': go('team'); break;
       case 'resinfo': { const k = t.dataset.k; toast(`${RES[k].n}: ${RES[k].blurb}`, '', k); break; }
-      case 'bld': { const st = Save.stored(id), cap = Save.bcap(id); if(st >= Math.max(1, cap*.12)) collectFrom(id); else openChar(id); break; }
+      case 'bld': { const st = Save.stored(id), cap = Save.bcap(id); if(st >= Math.max(1, cap*.12)) collectFrom(id); else { const ch = CH[id]; toast(`<b>${ch.short}:</b> ${pick(ch.lines)}`); Snd.play('tap'); openChar(id); } break; }
       case 'bubble': e.stopPropagation(); collectFrom(id); break;
       case 'bldinfo': e.stopPropagation(); openChar(id); break;
       case 'plot': toast('Pull new characters from packs to fill this lot!', '', 'packs'); Snd.play('tap'); break;
@@ -376,7 +376,7 @@ const UI = (() => {
       case 'rankup': { const r = Save.startJob('rank', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='crew'?'All crews are busy!':r==='level'?'Reach the level cap first.':r==='cap'?'Upgrade the Stadium first.':costWord(Save.rankCost(curChar)), 'bad'); } break; }
       case 'awaken': { const r = Save.startJob('awaken', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='rank'?'Awakening needs Rank 2.':r==='crew'?'All crews are busy!':costWord(Save.awakenCost(curChar)) || 'Not yet.', 'bad'); } break; }
       case 'sig': { if(Save.addSig(curChar)){ Snd.play('rank'); renderChar(); toast('Signature level up!', 'gold', 'star'); } else { Snd.play('error'); toast('Need more spare copies. Open packs!', 'bad'); } break; }
-      case 'speed': { const j = s.jobs.find(x => x.id === id); if(j && Save.speedUp(j)){ Snd.play('rank'); toast('Done!', 'good'); renderChar && renderChar(); closeAll(); if(curChar) openChar(curChar); updateHUD(); } else { Snd.play('error'); toast('Need more Nuggets. Earn them free from missions!', 'bad'); } break; }
+      case 'speed': { const j = s.jobs.find(x => x.id === id), cc = curChar, fromChar = !!t.closest('#cs'); if(j && Save.speedUp(j)){ Snd.play('rank'); toast('Done!', 'good'); closeAll(); if(j.type === 'stadium' && $('#modals') && !fromChar) openStadium(); else if(cc && fromChar) openChar(cc); updateHUD(); if(cur === 'town') renderTown(); } else { Snd.play('error'); toast('Need more Nuggets. Earn them free from missions!', 'bad'); } break; }
       case 'skin': { const c = s.chars[curChar]; if(c.skins.includes(id)){ Save.setSkin(curChar, id); renderChar(); } else { const pr = SKIN_PRICE[CH[curChar].rar]; if(Save.buySkin(curChar, id)){ Snd.play('buy'); toast('Skin unlocked!', 'gold', 'nuggets'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(`Needs ${pr} Nuggets.`, 'bad'); } } break; }
       case 'jobs': openJobs(); break;
       default: UI2.onClick(a, id, t, e);
