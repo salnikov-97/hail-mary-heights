@@ -19,19 +19,48 @@ const FB = (() => {
       const base = Math.round(Save.teamPower()/10*EVENT_GAME.ratio);
       rv = { id:'ev_'+ev.id, name:ev.n.replace(' Bowl','') + ' All-Stars', team:ev.n.replace(' Bowl','') + 'ers', rating:clamp(base, 38, 112), col:[ev.c, '#ffffff'], pass:.55, blitz:.2, season:'ev', idx:0, tier:4, event:true };
     }
+    if(!ev && Save.rivalBoost && Save.rivalBoost(rv.id)) rv = Object.assign({}, rv, { rating:rv.rating + Save.rivalBoost(rv.id), raiding:true });
+    if(!opt.bot && Save.useSpirit && Save.useSpirit()) opt.spirit = true;
     const theme = ev ? ev.look : (SEASON[rv.season] && SEASON[rv.season].theme) || null;
-    G = { ri:rv, rv, ev, R:ev ? ev.rules : {}, look:ev ? ev.look : null, field:(theme && theme.field) || null, floods:!!(theme && theme.floodlights), cb, opt, bot:!!opt.bot, speed:opt.speed || 1, t:0, score:[0,0], q:1, qt:QT, poss:0, los:35, down:1, toGo:10, fdY:45, phase:'intro', timers:[], play:null, pops:[], parts:[], shake:0, slow:1, slowT:0, camY:35, camS:H*.6, stats:{ turn:0, td:0, sacks:0, ints:0 }, fill:Math.max(36, Math.round(avg*.86 + 3)), joy:null, heroes:{}, sit:{ biff:0 }, flus:0, drive:{ stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }, half:{ 1:0, 2:0 }, rewound:false, tax:false, fifth:false, ot:false, otN:0, over:false, firstPlay:true, hints:{}, fgN:[0,0], evx:{ bagPoss:null, hearts:[0,0], prank:null }, accM:1, spdM:1, gravM:1, bigHead:1 };
+    G = { ri:rv, rv, ev, R:ev ? ev.rules : {}, look:ev ? ev.look : null, field:(theme && theme.field) || null, floods:!!(theme && theme.floodlights), cb, opt, bot:!!opt.bot, speed:opt.speed || 1, t:0, score:[0,0], q:1, qt:QT, poss:0, los:35, down:1, toGo:10, fdY:45, phase:'intro', timers:[], play:null, pops:[], parts:[], shake:0, slow:1, slowT:0, camY:35, camS:H*.6, stats:{ turn:0, td:0, sacks:0, ints:0 }, fill:Math.max(36, Math.round(avg*.86 + 3)), joy:null, heroes:{}, sit:{ biff:0 }, flus:0, drive:{ stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }, half:{ 1:0, 2:0 }, rewound:false, tax:false, fifth:false, ot:false, otN:0, over:false, firstPlay:true, hints:{}, fgN:[0,0], evx:{ bagPoss:null, hearts:[0,0], prank:null }, accM:1, spdM:1, gravM:1, bigHead:1,
+      mo:clamp(MOMENTUM.start + (opt.spirit ? 1 : 0), 0, MOMENTUM.max), fat:{}, sit2:{}, callHist:[], honks:0, pz:{ 1:0, 2:0 }, hotLeft:0, tac:ev ? null : (rv.tactic || null), aiCall:'bal', shownCall:'bal', oppKind:'quick', oppShown:'spread', keyed:null, rested:{} };
+    if(G.tac === 'rain') G.accM = .72; if(G.tac === 'lowgrav') G.gravM = 1.15;
     G.heroes = {}; for(const sl of SLOTS){ const c = s.lineup[sl]; if(c){ G.heroes[sl] = c; heads[c] = await Art.img(Art.head(c, s.chars[c].skin)); } }
-    buildAbilities(); if(G.R.prank) evQuarter();
+    buildAbilities(); if(G.R.prank) evQuarter(); if(G.has('wanda')) G.hotLeft = AB3.wanda.charges[G.sg('wanda')];
     wrap.classList.add('on'); $('#nav').style.display = 'none'; $('#hud').style.display = 'none'; hud.innerHTML = hudHTML();
     $('#mpause').onclick = pauseMenu; bindInput();
-    Snd.music('match'); G.phase = 'intro'; showBanner('KICKOFF!', `vs ${rv.team}`, 1.6); Snd.play('whistle');
-    after(1.7, () => precall());
+    Snd.music('match'); G.phase = 'intro';
+    const scout = !opt.bot && G.tac && TACTICS[G.tac];
+    if(scout) showScout(rv); else { showBanner('KICKOFF!', `vs ${rv.team}`, 1.6); Snd.play('whistle'); }
+    after(scout ? 3.3 : 1.7, () => precall());
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
     if(opt.bot){ G.bot = true; }
     updHUD();
   }
   const after = (sec, fn) => G.timers.push({ left:sec, fn });
+  /* ---------- v3: scouting report, Momentum, fatigue ---------- */
+  function showScout(rv){
+    const T = TACTICS[G.tac], img = Rig.has(rv.capId) ? Art.char(rv.capId) : Art.badge(rv);
+    const box = UI.el(`<div class="scout" style="--c:${rv.col[0]};--c2:${rv.col[1]}"><div class="sc-cap"><img src="${img}"></div><div class="sc-body"><small>SCOUTING REPORT · ${rv.name.toUpperCase()}</small><b>${rv.capName || rv.team}</b><div class="sc-tac">${T.n}</div><p>${T.d}</p><em>Tap to kick off</em></div></div>`);
+    hud.appendChild(box); Snd.play('stinger', 1); const kill = () => { if(box.parentNode){ box.classList.add('out'); setTimeout(() => box.remove(), 300); } };
+    box.onclick = () => { kill(); const t = G.timers.find(x => x.left > .3 && G.phase === 'intro'); if(t) t.left = .3; };
+    setTimeout(kill, 3200); after(3.0, () => { showBanner('KICKOFF!', `vs ${rv.team}`, 1.2); Snd.play('whistle'); });
+  }
+  const MO_ID = { biff:'biff', gus:'gus', pete:'pete', dale:'dale', horn:'tilly', nancy:'nancy', bat:'count', twins:'twins', mayor:'mayor', rewind:'doc' };
+  function moCost(id){ if(id === 'stop') return AB3.wanda.stopMo; if(id === 'slow') return AB3.doc.slowMo; const c = MO_ID[id]; return c && AB3[c] ? AB3[c].mo || 0 : 0; }
+  function moAdd(n, why){
+    const o = G.mo; G.mo = clamp(G.mo + n, 0, MOMENTUM.max); if(G.mo === o || G.bot) return;
+    const m = $('#mo'); if(m){ updMo(); m.classList.remove('up', 'dn'); void m.offsetWidth; m.classList.add(n > 0 ? 'up' : 'dn'); }
+    if(why) popAt(15, G.los - dir()*3, (n > 0 ? '+' : '') + n + ' MOMENTUM' + (why ? ' · ' + why : ''), n > 0 ? '#7af0ff' : '#ff8aa0');
+  }
+  function updMo(){ const m = $('#mo'); if(!m) return; m.innerHTML = `<b>MOMENTUM</b>${Array.from({ length:MOMENTUM.max }, (_, i) => `<i class="${i < G.mo ? 'on' : ''}"></i>`).join('')}`; }
+  const fatOf = c => G.fat[c] ?? 100;
+  function tire(c, n){ if(c) G.fat[c] = clamp(fatOf(c) - n, 0, 100); }
+  function fatigueAfter(P){
+    const on = new Set(); for(const e of P.ents) if(e.team === 0 && e.hero && e.cid && !e.twin){ on.add(e.cid); tire(e.cid, e === P.carrier || e.carrying ? 12 : ['OL','QB','DL'].includes(e.role) ? 3 : 5); }
+    for(const c of Object.values(G.heroes)) if(!on.has(c)){ G.fat[c] = clamp(fatOf(c) + (G.rested[c] ? 24 : 13), 0, 100); }
+    G.rested = {};
+  }
   function endMatch(forfeit){
     if(G.over) return; G.over = true; G.phase = 'over';
     const me = G.score[0], op = G.score[1], win = forfeit ? false : me > op;
@@ -67,10 +96,13 @@ const FB = (() => {
   /* ================= abilities ================= */
   function buildAbilities(){
     G.ab = []; const s = S();
+    const sig0 = c => (s.chars[c] ? s.chars[c].sig : 0);
     const add = (cid, id, kind, icon, name, o={}) => G.ab.push(Object.assign({ cid, id, kind, icon, name, cd:0, uses:99, armed:false }, o));
-    const has = c => Object.values(G.heroes).includes(c), aw = c => s.chars[c].awk, sg = c => s.chars[c].sig;
+    const has = c => Object.values(G.heroes).includes(c), aw = c => !!(s.chars[c] && s.chars[c].awk), sg = c => sig0(c);
     G.has = has; G.aw = aw; G.sg = sg;
     if(has('biff')) add('biff', 'biff', 'pre', 'dumbbell', 'Protein');
+    if(has('dottie')) add('dottie', 'dottie', 'pre', 'candy', 'Butterscotch', { uses:AB3.dottie.charges[sg('dottie')] });
+    if(has('twins')) add('twins', 'twins', 'pre', 'twins', 'Twin Split');
     if(has('gus')) add('gus', 'gus', 'live', 'wetfloor', 'Wet Floor');
     if(has('pete')) add('pete', 'pete', 'live', 'pizza', 'Pizza');
     if(has('dale')) add('dale', 'dale', 'live', 'paw', 'Fetch!');
@@ -87,46 +119,57 @@ const FB = (() => {
   function abReady(a){
     const P = G.play, ph = G.phase;
     if(a.cd > 0 || a.uses <= 0) return false;
+    if(!a.armed && moCost(a.id) > G.mo) return false;
+    if(a.cid && G.heroes && !Object.values(G.heroes).includes(a.cid)) return false;
     switch(a.id){
+      case 'dottie': return ph === 'precall' && G.poss === 0 && !G.pat && G.down === 4 && yToGoal() + 17 <= fgRange() + 6;
+      case 'twins': return ph === 'precall' && G.poss === 0 && !G.pat && G.down < 4;
       case 'biff': return ph === 'precall' && G.poss === 0 && G.sit.biff === 0;
       case 'mayor': return ph === 'precall' && G.poss === 0 && !G.ot;
       case 'horn': return ph === 'precall' && G.poss === 0 && !G.pat;
-      case 'nancy': return ph === 'live' && G.poss === 1 && P && P.carrier && !P.over && !P.syr;
+      case 'nancy': { if(!(ph === 'live' && G.poss === 1 && P && P.carrier && !P.over && !P.syr)) return false; const src = P.ents.find(e => e.cid === 'nancy') || P.ents.filter(e => e.team === 0 && e.role === 'LB')[0]; return !!src && D(src, P.carrier) <= 9; }
       case 'bat': return ph === 'precall' && G.poss === 0 && !G.ot && !G.pat && G.down === 4 && G.toGo <= batYards();
       case 'gus': case 'dale': return ph === 'live' && G.poss === 1 && P && P.carrier && !P.over;
       case 'pete': return ph === 'live' && G.poss === 0 && P && P.pass && !P.over && !P.pizza;
       case 'stop': return ph === 'live' && G.poss === 0 && P && P.pass && !P.thrown && !P.over && !G.drive.stopUsed;
       case 'slow': return ph === 'live' && P && !P.over && G.slowT <= 0;
-      case 'rewind': return ph === 'post' && !G.rewound && G.canRewind;
+      case 'rewind': return ph === 'post' && !G.rewound && G.canRewind && G.rewindWindow;
     }
     return false;
   }
   function useAbility(id){
     const a = abOf(id); if(!a || !abReady(a)){ Snd.play('error'); return; }
-    G.stats.ab = G.stats.ab || {}; G.stats.ab[id] = (G.stats.ab[id]||0) + 1;
     const P = G.play, hero = a.cid, sg = G.sg(hero), aw = G.aw(hero);
+    const toggle = ['biff','horn','twins','dottie'].includes(id);
+    if(!toggle && id !== 'mayor'){ G.mo -= moCost(id); tire(hero, 10); updMo(); G.stats.ab = G.stats.ab || {}; G.stats.ab[id] = (G.stats.ab[id]||0) + 1; }
     const say = () => { const ch = CH[hero]; UI.toast(`<b>${ch.short}:</b> ${pick(ch.lines)}`, '', ''); };
     switch(id){
       case 'biff': a.armed = !a.armed; Snd.play('ability'); popAt(G.los, 15, a.armed ? 'PROTEIN ARMED!' : 'disarmed', '#ffd23a'); updChips(); return;
+      case 'twins': a.armed = !a.armed; Snd.play('sparkle'); popAt(G.los, 15, a.armed ? 'TWIN SPLIT ARMED!' : 'disarmed', '#ff9ec7'); updChips(); return;
+      case 'dottie': a.armed = !a.armed; Snd.play('ability'); popAt(G.los, 15, a.armed ? 'BUTTERSCOTCH READY!' : 'disarmed', '#ffd23a'); updChips(); if(!G.bot) offenseCards(); return;
       case 'gus': {
         const c = P.carrier, r = aw ? 3.4 : 1.9; P.puddles.push({ x:clamp(c.x + c.vx*.35, 2, 28), y:c.y + P.d*-1*(c.vy>0?-1:1)*0 + Math.sign(c.vy || P.d)*2.8 + c.vy*.2, r, life:CH.gus.sig.vals[sg], slow:aw, who:[] });
         a.cd = CH.gus.ab.cd; Snd.play('slide'); popAt(c.x, c.y + 3, 'WET FLOOR!', '#6ed0ff'); say(); break; }
       case 'pete': {
         const w = P.ents.find(e => e.cid === 'pete' || e.slot === 'WR1'); const src = w || P.qb;
         const px = clamp(src.x + (src.x < 15 ? 3 : -3), 3, 27), py = src.y + P.d*8; P.pizza = { x:px, y:py, t:0, life:CH.pete.sig.vals[sg] + 0.5 };
-        const cands = P.ents.filter(e => e.team === P.df && ['CB','S','LB'].includes(e.role)).sort((a,b) => D(a,P.pizza) - D(b,P.pizza)).slice(0, 2);
+        const half = G.q <= 2 ? 1 : 2, nLure = G.tac === 'gravy' ? 0 : Math.max(1, 2 - G.pz[half]); G.pz[half]++;
+        const cands = P.ents.filter(e => e.team === P.df && ['CB','S','LB'].includes(e.role)).sort((a,b) => D(a,P.pizza) - D(b,P.pizza)).slice(0, nLure);
         cands.forEach(e => { e.lure = P.pizza; e.lureT = CH.pete.sig.vals[sg] + (aw ? 2 : 0); });
+        if(!nLure) popAt(px, py + 2, 'NOT HUNGRY.', '#ffb0b0'); else if(nLure === 1) popAt(px, py + 2, 'they are getting full...', '#ffe0a0');
         if(aw && w) w.boost = 2;
         a.cd = CH.pete.ab.cd; Snd.play('pizza'); popAt(px, py, 'HOT DELIVERY!', '#ffc94a'); say(); break; }
       case 'dale': {
-        const c = P.carrier; const n = aw ? 2 : 1; for(let i=0;i<n;i++) P.dogs.push({ x:c.x + (i?4:-4), y:c.y - P.d*6 - i*2, hold:0, atk:null, t:CH.dale.sig.vals[sg] });
+        const c = P.carrier; const n = aw ? 2 : 1;
+        if(Math.random() < .15){ a.cd = CH.dale.ab.cd; Snd.play('bark'); popAt(c.x, c.y, 'SQUIRREL!! (Biscuit ran off)', '#ffb066'); updChips(); return; }
+        for(let i=0;i<n;i++) P.dogs.push({ x:c.x + (i?4:-4), y:c.y - P.d*6 - i*2, hold:0, atk:null, t:CH.dale.sig.vals[sg] });
         a.cd = CH.dale.ab.cd; Snd.play('bark'); popAt(c.x, c.y, 'FETCH, BISCUIT!', '#ffb066'); say(); break; }
       case 'stop': {
         const q = P.qb; P.ents.filter(e => e.team === P.df && D(e, q) < 8).forEach(e => { e.frozen = 1.4; }); P.stopFx = { x:q.x, y:q.y, t:0 };
         a.uses--; G.drive.stopUsed = true; Snd.play('stop'); shake(14); popAt(q.x, q.y + 3, 'STOP!!', '#ff4d6d'); say(); break; }
       case 'slow': G.slowT = 2; G.slow = .55; a.cd = 3; Snd.play('rewind'); popAt(G.camY && P.carrier ? P.carrier.x : 15, P.carrier ? P.carrier.y : G.los, 'BORROWED TIME', '#8ad8ff'); say(); break;
       case 'rewind': doRewind(); say(); break;
-      case 'mayor': openDecree(); return;
+      case 'mayor': if(G.mo < moCost('mayor')){ Snd.play('error'); return; } openDecree(); return;
       case 'horn': a.armed = !a.armed; Snd.play('ability'); popAt(G.los, 15, a.armed ? 'HORN ARMED!' : 'disarmed', '#ffd23a'); updChips(); return;
       case 'nancy': {
         const c = P.carrier, src = P.ents.find(e => e.cid === 'nancy') || P.ents.filter(e => e.team === 0 && e.role === 'LB')[0] || P.qb;
@@ -144,12 +187,50 @@ const FB = (() => {
   function precall(){
     if(G.over) return; G.phase = 'precall'; G.play = null; G.joy = null;
     if(G.R.bags){ if(G.poss === 0 && !G.pat && G.evx.bagPoss !== 0){ G.evx.bagPoss = 0; setUpFormation(); updHUD(); return openBags(); } if(G.poss === 1) G.evx.bagPoss = 1; }
-    setUpFormation(); updHUD();
+    planAI(); setUpFormation(); updHUD();
     G.snapShot = { poss:G.poss, los:G.los, down:G.down, toGo:G.toGo, fdY:G.fdY, score:G.score.slice(), q:G.q, qt:G.qt, sit:{...G.sit}, flus:G.flus, drive:{...G.drive}, ab:G.ab.map(a => ({ cd:a.cd, uses:a.uses, armed:a.armed })), tax:G.tax };
     G.abHint = null;
     if(G.bot){ after(.05, () => botCall()); return; }
     if(G.poss === 0) offenseCards(); else defenseCards();
-    updChips(); hint(G.firstPlay ? 'Pick a play. Quick = safe, Deep = risky, Run = steer & juke.' : '');
+    updChips(); updMo(); hint(readText());
+  }
+  /* ---------- v3: AI plans, tells and reads ---------- */
+  const DC_IDS = DCALLS.map(c => c.id), PL_IDS = PLAYS.map(p => p.id);
+  const counterTo = kind => DC_IDS.slice().sort((a, b) => EDGE[kind][a] - EDGE[kind][b])[0];
+  const bestVs = call => PL_IDS.slice().sort((a, b) => EDGE[b][call] - EDGE[a][call])[0];
+  function favCall(){ const h = G.callHist.slice(-5); if(h.length < 2) return null; const n = {}; h.forEach(k => n[k] = (n[k] || 0) + 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+  function wpick2(w){ const ks = Object.keys(w), sum = ks.reduce((a, k) => a + w[k], 0); let r = Math.random()*sum; for(const k of ks){ r -= w[k]; if(r <= 0) return k; } return ks[0]; }
+  function aiDefCall(){
+    const rv = G.rv, t = G.tac, gl = yToGoal();
+    if(t === 'wall' && gl < 25 && Math.random() < .7) return 'goal';
+    if(t === 'butler'){ const f = favCall(); if(f && Math.random() < .6) return counterTo(f); }
+    const bl = Math.min(.7, rv.blitz*(t === 'bigfoot' ? 2 : 1) + (t === 'overtime' && G.q >= 4 ? .15 : 0));
+    if(Math.random() < bl) return 'blitz';
+    return wpick2({ bal:.36, shell:.2 + (G.toGo > 10 ? .25 : 0), spy:.16, goal:.12 + (G.toGo <= 3 ? .35 : 0) + (gl < 8 ? .3 : 0) });
+  }
+  function aiOffKind(){
+    const rv = G.rv, pass = Math.max(rv.pass, .45), deepW = G.tac === 'rocket' ? .45 : .22;
+    if(Math.random() < pass) return wpick2({ quick:.45, deep:deepW, screen:.16, pa:.14 });
+    return wpick2({ run:.62, option:.2, pa:.1 });
+  }
+  function planAI(){
+    if(G.pat){ G.aiCall = 'goal'; G.shownCall = 'goal'; return; }
+    const dg = G.rv.disguise || .2;
+    if(G.poss === 0){ G.aiCall = aiDefCall(); G.shownCall = Math.random() < dg ? pick(DC_IDS.filter(c => c !== G.aiCall)) : G.aiCall; G.jam = G.tac === 'brass' && Math.random() < .5; }
+    else { G.oppKind = aiOffKind(); const heavy = !!RUNISH[G.oppKind]; G.oppShown = (Math.random() < dg ? !heavy : heavy) ? 'heavy' : 'spread'; G.jam = false; }
+  }
+  const LOOKS = { blitz:'Linebackers creeping up to the line. Blitz?', bal:'Corners pressed tight on your receivers. Man coverage?', shell:'Safeties way back deep. Deep zone?', spy:'A linebacker parked over your QB, staring. QB spy?', goal:'Eight in the box. They are selling out on the run.' };
+  function readText(){
+    if(G.pat) return 'Extra point time!'; if(G.down === 4 && G.poss === 0) return '';
+    const terry = G.has('terry') && G.aw('terry');
+    if(G.poss === 0){
+      if(G.jam) return '♪♪ OOMPAH OOMPAH ♪♪ The tubas are too loud to read the defense!';
+      if(terry) return `TERRY: It's ${DCALLS.find(c => c.id === G.aiCall).n}. I KNEW IT! Call ${PLAYS.find(p => p.id === bestVs(G.aiCall)).n}.`;
+      return 'LOOK: ' + LOOKS[G.shownCall] + (G.firstPlay ? ' Pick the play that beats it.' : '');
+    }
+    const pr = Math.round(G.rv.pass*100);
+    if(terry) return `TERRY: ${G.rv.team} are running ${PLAYS.find(p => p.id === G.oppKind).n}! I KNEW IT!`;
+    return (G.oppShown === 'heavy' ? 'READ: Heavy I-formation, tight end in. Run or play action?' : 'READ: Spread shotgun, receivers wide. Pass likely.') + ` (${G.rv.team} pass ${pr}%)` + (G.firstPlay ? ' Drag your defenders to position them.' : '');
   }
   function offenseCards(){
     const row = $('#callrow'), d = dir(), gl = yToGoal();
@@ -158,16 +239,16 @@ const FB = (() => {
     if(G.down === 4 && !G.ot){
       const fgD = gl + 17, range = fgRange();
       const bat = abOf('bat'), batOK = bat && abReady(bat);
-      row.innerHTML = (batOK ? card('bat', 'BAT TRICK', `+${batYards()} yd, sure first down`, 'bat', 'purple') : card('punt', 'PUNT', 'Flip the field', 'football', 'blue')) + (fgD <= range ? card('fg', 'FIELD GOAL', `${Math.round(fgD)} yd kick`, 'candy', 'green') : '') + card('quick', 'GO FOR IT', `${G.toGo} to go`, 'juke', 'red'); if(batOK) hint('The Count can turn into a BAT: a sure first down!'); return;
+      const dot = abOf('dottie'), dotOn = dot && dot.armed;
+      row.innerHTML = (batOK ? card('bat', 'BAT TRICK', `+${batYards()} yd · ${moCost('bat')}⚡${G.floods || G.tac === 'night' ? '' : ' · may sunburn'}`, 'bat', 'purple') : card('punt', 'PUNT', 'Flip the field', 'football', 'blue')) + (fgD <= range ? card('fg', 'FIELD GOAL', `${Math.round(fgD)} yd${dotOn ? ' · butterscotch!' : ''}`, 'candy', 'green') : '') + card('quick', 'GO: SLANT', `${G.toGo} to go`, 'lateral', 'red') + card('run', 'GO: DIVE', `${G.toGo} to go`, 'juke', 'yellow'); if(batOK) hint('The Count can turn into a BAT for ' + moCost('bat') + ' Momentum!'); return;
     }
     const last = G.q === 4 && G.qt < 10 && G.score[0] < G.score[1] && gl > 28;
-    row.innerHTML = card('quick', 'QUICK PASS', 'Short routes, safer', 'lateral') + card('deep', 'DEEP SHOT', 'Boom or bust', 'route', 'red') + (last ? card('deep', 'HAIL MARY', 'One last prayer', 'star', 'blue') : card('run', 'RUN', 'Hand off. Steer!', 'juke', 'green'));
+    row.innerHTML = `<div class="pgrid">${PLAYS.map(p => card(p.id, p.n, p.sub, p.ic, p.cls + (G.keyed === p.id ? ' keyed' : ''))).join('')}</div>` + (last ? card('deep', 'HAIL MARY', 'One last prayer', 'star', 'blue wide') : '');
   }
   function defenseCards(){
     const row = $('#callrow'), rv = G.rv;
     const card = (id, t, sub, ic2, cls='') => `<div class="pcard ${cls}" data-dc="${id}"><div class="pi">${ic(ic2, 26)}</div>${t}<small>${sub}</small></div>`;
-    row.innerHTML = card('blitz', 'BLITZ', 'Rush the QB. Risky!', 'dumbbell', 'red') + card('bal', 'BALANCED', 'Rush 3, cover', 'paw', 'green') + card('shell', 'DEEP SHELL', 'No big plays', 'lock', 'blue');
-    const pr = Math.round(rv.pass*100); hint(`${rv.team} pass ${pr}% of the time. ${G.firstPlay ? 'Drag to steer your defender. Tap to DIVE tackle!' : ''}`);
+    row.innerHTML = `<div class="pgrid d5">${DCALLS.map(c => card(c.id, c.n, c.sub, c.ic, c.cls)).join('')}</div>`;
   }
   function choose(id){
     if(G.phase !== 'precall') return; Snd.unlock();
@@ -187,12 +268,16 @@ const FB = (() => {
   }
 
   /* ---------- formation / play setup ---------- */
-  function heroOf(slot){ const c = G.heroes[slot]; if(!c) return null; if(c === 'biff' && G.sit.biff > 0) return null; return { cid:c, st:{ spd:Save.stat(c,'spd'), skl:Save.stat(c,'skl'), pwr:Save.stat(c,'pwr') } }; }
+  function heroOf(slot){ const c = G.heroes[slot]; if(!c) return null; if(c === 'biff' && G.sit.biff > 0) return null; if(c === 'gerald' && G.sit2.gerald > 0) return null;
+    if(slot !== 'K' && fatOf(c) < 20 && G.phase !== 'kick'){ if(!G.rested[c] && !G.bot && !G.restTold){ G.restTold = 1; UI.toast(`<b>${CH[c].short}</b> is gassed: a Rookie subs in for a play.`); } G.rested[c] = true; return null; }
+    const st = { spd:Save.stat(c,'spd'), skl:Save.stat(c,'skl'), pwr:Save.stat(c,'pwr') }, f = fatOf(c);
+    if(f < 50){ const k = (50 - f)/50; st.spd -= 9*k; st.skl -= 7*k; st.pwr -= 4*k; }
+    return { cid:c, st, tired:f < 38 }; }
   function genSt(team, bonus = 0){ const b = (team === 0 ? G.fill : G.rv.rating) + bonus; return { spd:b + rndi(-3,3), skl:b + rndi(-3,3), pwr:b + rndi(-3,3) }; }
   function mkEnt(team, role, slot, x, y, d, forceGen){
     const hr = team === 0 && slot && !forceGen ? heroOf(slot) : null;
     const st = hr ? hr.st : genSt(team, role === 'QB' && team === 1 ? 6 : 0);
-    return { id:++uidc, team, role, slot, x, y, vx:0, vy:0, st, cid:hr ? hr.cid : null, hero:!!hr, sp:spdOf(st), stun:0, slow:1, shrug:0, evade:0, frozen:0, free:false, eng:null, route:[], lure:null, lureT:0, ph:Math.random()*6, boost:0, face:d, tkCd:0, lat:false };
+    return { id:++uidc, team, role, slot, x, y, vx:0, vy:0, st, cid:hr ? hr.cid : null, hero:!!hr, tired:!!(hr && hr.tired), sp:spdOf(st), stun:0, slow:1, shrug:0, evade:0, frozen:0, free:false, eng:null, route:[], lure:null, lureT:0, ph:Math.random()*6, boost:0, face:d, tkCd:0, lat:false };
   }
   function setUpFormation(){
     const P = (G.fmt = { ents:[] }), d = dir(), los = G.los, off = G.poss, df = 1 - off;
@@ -205,29 +290,49 @@ const FB = (() => {
     df_('LB','LB',9.5,4.4); df_('LB',null,20.5,4.4);
     df_('CB','DB1',3.5,6.5); df_('CB','DB2',26.5,6.5);
     df_('S',null,10,13); df_('S',null,20,13);
-    for(const e of E) if(e.team === 1 && e.role === 'QB'){}
+    /* v3 tells: the offense's formation hints at its play, the defense's alignment at its call (both may be disguised) */
+    const get = (t, sl, role, i = 0) => sl ? E.find(e => e.team === t && e.slot === sl) : E.filter(e => e.team === t && e.role === role)[i];
+    if(off === 1 && G.phase !== 'intro'){ const heavy = G.oppShown === 'heavy', w1 = get(1, 'WR1'), w2 = get(1, 'WR2'), rb = get(1, 'RB'), te = get(1, 'TE');
+      if(heavy){ w1.x = 6.5; w2.x = 23.5; rb.x = 15; rb.y = los - d*6.6; te.x = 19.8; } else { w1.x = 1.8; w2.x = 28.2; rb.x = 12.2; } }
+    if(off === 0 && !G.pat){ const c = G.shownCall, lb = [get(1, null, 'LB', 0), get(1, null, 'LB', 1)], sa = [get(1, null, 'S', 0), get(1, null, 'S', 1)], cb = [get(1, null, 'CB', 0), get(1, null, 'CB', 1)];
+      const at = (e, dy) => { if(e) e.y = los + d*dy; };
+      if(c === 'blitz'){ lb.forEach(e => at(e, 2.1)); sa.forEach(e => at(e, 9.5)); }
+      else if(c === 'shell'){ sa.forEach(e => at(e, 17)); cb.forEach(e => at(e, 9)); }
+      else if(c === 'bal'){ cb.forEach(e => at(e, 2.4)); }
+      else if(c === 'spy'){ if(lb[0]){ lb[0].x = 15; at(lb[0], 6); } }
+      else if(c === 'goal'){ sa.forEach(e => { at(e, 6); e.x = e.x < 15 ? 12 : 18; }); lb.forEach(e => at(e, 3)); } }
     G.ents = E; G.camTarget = los;
   }
   function newPlay(kind, call){
     const d = dir(), los = G.los, off = G.poss, df = 1 - off;
     G.ents.forEach(e => { e.face = off === e.team ? d : -d; });
-    const P = G.play = { kind, d, off, df, t:-.35, ents:G.ents, pass:kind === 'quick' || kind === 'deep', run:kind === 'run', thrown:false, over:false, carrier:null, ball:null, qb:null, pairs:[], puddles:[], dogs:[], pizza:null, hot:0, hotMax:0, call:call || 'bal', result:null, firstEnt:null, blitz:[], gain:0, twin:null, swapUsed:false, stopFx:null, lat:0, snapT:0, contactT:0 };
+    const P = G.play = { kind, d, off, df, t:-.35, ents:G.ents, pass:['quick','deep','screen','pa'].includes(kind), run:kind === 'run' || kind === 'option', thrown:false, over:false, carrier:null, ball:null, qb:null, pairs:[], puddles:[], dogs:[], pizza:null, hot:0, hotMax:0, call:call || 'bal', result:null, firstEnt:null, blitz:[], gain:0, twin:null, swapUsed:false, stopFx:null, lat:0, snapT:0, contactT:0 };
     P.qb = G.ents.find(e => e.team === off && e.role === 'QB'); P.rb = G.ents.find(e => e.team === off && e.role === 'RB');
     const E = G.ents, rec = r => E.find(e => e.team === off && e.slot === r), wr1 = rec('WR1'), wr2 = rec('WR2'), te = rec('TE');
-    /* defensive call */
-    if(off === 0){ const bl = G.rv.blitz; P.call = Math.random() < bl ? 'blitz' : Math.random() < .25 ? 'shell' : 'bal'; }
+    /* defensive call: decided pre-snap (planAI); the owls may read you, a rewound play is remembered */
+    if(off === 0){ P.call = G.pat ? 'goal' : G.aiCall || 'bal'; if(G.tac === 'owls' && Math.random() < .25 && !G.pat){ P.call = counterTo(kind); P.owl = true; } }
     else P.call = call || 'bal';
+    P.edge = (EDGE[kind] && EDGE[kind][P.call]) || 0;
+    if(off === 0 && G.keyed && G.keyed === kind){ P.edge -= .6; P.keyedHit = true; } if(off === 0) G.keyed = null;
+    if(off === 0) G.callHist.push(kind);
+    if(!G.bot && !G.pat && Math.abs(P.edge) >= .4) after(.15, () => { if(!G.play || G.play !== P) return; const good = (off === 0) === (P.edge > 0);
+      const msg = off === 0 ? (P.edge > 0 ? `GOOD CALL! vs ${DCALLS.find(c => c.id === P.call).n}` : P.keyedHit ? 'THEY REMEMBER THAT ONE!' : P.owl ? 'WHO? WHO? THE OWLS READ IT!' : `THEY READ IT! (${DCALLS.find(c => c.id === P.call).n})`) : (P.edge < 0 ? `READ IT! ${PLAYS.find(p => p.id === kind).n} STUFFED?` : `FOOLED: ${PLAYS.find(p => p.id === kind).n}!`);
+      popAt(15, G.los + d*7, msg, good ? '#9bff9b' : '#ff8aa0'); });
     /* routes */
     const R = (e, pts) => { let x = e.x, y = e.y; e.route = pts.map(([dx,dy]) => { x = clamp(x + dx, .9, 29.1); y += d*dy; return { x, y }; }); };
     const side = e => e.x < 15 ? 1 : -1;
     if(kind === 'quick'){ R(wr1, [[side(wr1)*6,6],[side(wr1)*2,9]]); R(wr2, [[0,7],[side(wr2)*-0.5,-1.5],[0,5]]); R(te, [[side(te)*4,1.5],[side(te)*3,4]]); R(P.rb, [[side(P.rb)*-5,.5],[side(P.rb)*-4,4]]); }
     else if(kind === 'deep'){ R(wr1, [[1,16],[2,12]]); R(wr2, [[0,9],[-8,12],[-2,8]]); R(te, [[-5,8],[-8,3]]); R(P.rb, [[side(P.rb)*3,1.2],[side(P.rb)*2,4]]); }
+    else if(kind === 'screen'){ const sd = side(P.rb); R(P.rb, [[sd*-6.5,-1.6],[sd*-3,.6],[0,3]]); R(wr1, [[0,13],[0,10]]); R(wr2, [[0,13],[0,10]]); R(te, [[side(te)*3,1],[side(te)*2,2]]); P.screen = true; }
+    else if(kind === 'pa'){ R(wr1, [[2,10],[side(wr1)*-9,8]]); R(wr2, [[0,18],[0,8]]); R(te, [[side(te)*-6,7],[side(te)*-5,5]]); R(P.rb, [[side(P.rb)*1.5,1],[side(P.rb)*-6,2]]); P.fake = true; }
+    else if(kind === 'option'){ P.rb.route = []; R(wr1, [[0,6],[0,4]]); R(wr2, [[0,6],[0,4]]); P.keeper = true; }
     else { P.rb.route = []; }
     /* twins clone */
-    if(off === 0 && P.pass && G.has('twins') && (wr1.cid === 'twins' || wr2.cid === 'twins')){
+    const twA = abOf('twins'); let twinSplit = false; if(twA && twA.armed && off === 0 && P.pass){ twA.armed = false; twinSplit = true; G.mo -= moCost('twins'); tire('twins', 6); updMo(); }
+    if(off === 0 && P.pass && twinSplit && (wr1.cid === 'twins' || wr2.cid === 'twins')){
       const base = wr1.cid === 'twins' ? wr1 : wr2, tw = mkEnt(0, 'WR', 'TW', clamp(30 - base.x, 2, 28), los - d*.6, d, true); tw.st = { ...base.st }; tw.sp = base.sp; tw.cid = 'twins'; tw.hero = true; tw.twin = true;
       tw.route = base.route.map(p => ({ x:clamp(30 - p.x, .9, 29.1), y:p.y })); E.push(tw); P.twin = tw;
-      const defender = E.find(e => e.team === df && e.role === 'S'); if(defender) defender.cover = tw;
+      const defender = E.find(e => e.team === df && e.role === 'S'); if(defender) defender.cover = tw; 
       popAt(15, los + d*4, 'TWIN THREAT!', '#ff9ec7'); Snd.play('sparkle'); const tt = G.sg('twins');
     }
     /* assign covers */
@@ -236,14 +341,20 @@ const FB = (() => {
     const lbs = E.filter(e => e.team === df && e.role === 'LB'); if(lbs[0]) lbs[0].cover = te; if(lbs[1]) lbs[1].cover = P.rb;
     E.filter(e => e.team === df && e.role === 'S').forEach((s, i) => { if(!s.cover) s.cover = i ? wr2 : wr1; s.zone = true; });
     if(P.twin){ const s = E.filter(e => e.team === df && e.role === 'S')[0]; if(s) s.cover = P.twin; }
-    if(off === 0 && G.has('wanda')){ P.hotMax = G.sg('wanda') > 0 ? CH.wanda.sig.vals[G.sg('wanda')] : CH.wanda.sig.vals[0]; }
+    /* In a Pickle: the best hero receiver draws a safety on top of his corner */
+    if(off === 0 && P.pass && G.tac === 'pickle'){ const star = [wr1, wr2, te, P.twin].filter(Boolean).sort((a, b) => (b.hero ? b.st.skl : 0) - (a.hero ? a.st.skl : 0))[0]; const sf = E.filter(e => e.team === df && e.role === 'S').sort((a, b) => D(a, star) - D(b, star))[0]; if(star && sf){ sf.cover = star; sf.zone = false; P.pickled = star; } }
+    /* calls shape the defense: a spy mirrors the QB, a run stop crashes the box */
+    if(P.call === 'spy'){ const sp = lbs[0]; if(sp){ sp.spy = true; sp.cover = null; } }
+    if(P.call === 'goal'){ E.filter(e => e.team === df && (e.role === 'S' || e.role === 'LB')).forEach(e => { e.crash = true; }); }
+    if(P.fake) E.filter(e => e.team === df && (e.role === 'LB' || e.role === 'S') && !['spy','shell'].includes(P.call)).forEach(e => { e.bite = .75; });
+    if(off === 0 && G.has('wanda')){ P.hotMax = G.hotLeft; }
     /* abilities pre-snap */
     const biff = abOf('biff');
-    if(biff && biff.armed && kind === 'run' && P.rb.cid === 'biff'){ P.rb.shrug = CH.biff.sig.vals[G.sg('biff')]; P.biffUsed = true; biff.armed = false; popAt(P.rb.x, P.rb.y, 'PROTEIN RUSH!', '#ffd23a'); Snd.play('ability'); }
+    if(biff && biff.armed && kind === 'run' && P.rb.cid === 'biff'){ P.rb.shrug = CH.biff.sig.vals[G.sg('biff')]; P.biffUsed = true; biff.armed = false; G.mo -= moCost('biff'); tire('biff', 10); updMo(); popAt(P.rb.x, P.rb.y, 'PROTEIN RUSH!', '#ffd23a'); Snd.play('ability'); }
     if(off === 0 && P.rb.cid === 'biff' && G.drive.biffSurge) P.rb.boost = 99;
     if(off === 0 && G.drive.rush) E.filter(e => e.team === 0).forEach(e => { e.boost = 99; });
     const horn = abOf('horn');
-    if(horn && horn.armed && off === 0){ const T = CH.tilly.sig.vals[G.sg('tilly')], aw = G.aw('tilly');
+    if(horn && horn.armed && off === 0){ const T = CH.tilly.sig.vals[G.sg('tilly')]*(G.honks >= 2 ? .5 : 1), aw = G.aw('tilly'); G.honks++; G.mo -= moCost('horn'); tire('tilly', 8); updMo(); if(G.honks === 3) after(.6, () => popAt(15, G.los + d*6, 'EARPLUGS IN. Half the flinch.', '#ffd0a0'));
       E.filter(e => e.team === df && ['DL','LB'].includes(e.role)).forEach(e => { e.stun = Math.max(e.stun, T); e.horn = 1; });
       if(aw){ E.filter(e => e.team === df && e.role === 'S').forEach(e => { e.stun = Math.max(e.stun, T/2); }); const tl = E.find(e => e.cid === 'tilly'); if(tl) tl.boost = 4; }
       horn.armed = false; horn.cd = CH.tilly.ab.cd + 1; popAt(15, los + d*2, 'HOOOONK!!', '#ffd23a'); Snd.play('stop'); shake(12); }
@@ -275,10 +386,10 @@ const FB = (() => {
         if(G.aw('nancy')) for(const o of E) if(o.team === e.team && o !== e && D(o, e) < 6) o.dozeT = 2.5; } }
       if(e.dozeT > 0){ e.dozeT -= dt; e.slow = Math.min(e.slow, .55); }
       if(e.slowT > 0){ e.slowT -= dt; e.slow = Math.min(e.slow, .5); } }
-    if(P.syr){ P.syr.t += dt; const c = P.syr.c; if(P.syr.t > .35){ if(c && !P.over){ c.drowsy = .8; popAt(c.x, c.y + 2, 'DROWSY...', '#7af0c0'); Snd.play('bark'); } P.syr = null; } }
+    if(P.syr){ P.syr.t += dt; const c = P.syr.c; if(P.syr.t > .35){ if(c && !P.over){ if(c.evade > 0){ popAt(c.x, c.y + 2, 'DODGED THE SHOT!', '#ffb0b0'); } else { c.drowsy = .8; popAt(c.x, c.y + 2, 'DROWSY...', '#7af0c0'); Snd.play('bark'); } } P.syr = null; } }
     if(G.ev) evStep(P, dt);
     /* puddles */
-    for(const pd of P.puddles){ pd.life -= dt; for(const e of E){ if(e.team === P.off && !pd.who.includes(e) && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r){ pd.who.push(e); if(pd.slow){ e.slowPd = pd; } else { e.stun = Math.max(e.stun, 1.1); e.slow = .25; popAt(e.x, e.y, 'WHOA!', '#6ed0ff'); Snd.play('slide'); } } if(e.slowPd === pd && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r) e.slow = Math.min(e.slow, .65); } }
+    for(const pd of P.puddles){ pd.life -= dt; for(const e of E){ if(e.role !== 'OL' && !pd.who.includes(e) && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r && !(G.tac === 'gravy' && e.team === 1 && (e.hop = e.hop ?? (Math.random() < .5)) && (pd.who.push(e), popAt(e.x, e.y + 1, 'HOPPED IT!', '#e0b070')))){ pd.who.push(e); if(pd.slow){ e.slowPd = pd; } else { e.stun = Math.max(e.stun, 1.1); e.slow = .25; popAt(e.x, e.y, 'WHOA!', '#6ed0ff'); Snd.play('slide'); } } if(e.slowPd === pd && Math.hypot(e.x-pd.x, e.y-pd.y) < pd.r) e.slow = Math.min(e.slow, .65); } }
     P.puddles = P.puddles.filter(p => p.life > 0);
     if(P.pizza){ P.pizza.t += dt; if(P.pizza.t > P.pizza.life) P.pizza = null; }
     if(P.stopFx) P.stopFx.t += dt;
@@ -339,6 +450,8 @@ const FB = (() => {
   function stepQB(e, dt){
     const P = G.play, d = P.d;
     if(e.carrying || P.carrier === e) return;
+    if(P.keeper && !P.kept){ if(P.t > .3){ P.kept = true; P.handed = true; P.carrier = e; e.carrying = true; e.holding = false; popAt(e.x, e.y + 2, 'KEEPER!', '#ffe14a'); Snd.play('juke'); } else moveTo(e, e.x + (e.x < 15 ? 1 : -1), e.y - d*.4, .5, dt); return; }
+    if(P.fake && !P.faked){ if(P.t < .55){ moveTo(e, P.rb.x, P.rb.y + d*.4, .55, dt); return; } P.faked = true; popAt(e.x, e.y + 2, 'FAKE!', '#d8b8ff'); }
     if(P.run){ if(!P.handed){ if(P.t > .3 || D(e, P.rb) < 1.5){ P.handed = true; handoff(P.rb); } else moveTo(e, P.rb.x, P.rb.y, .5, dt); } else moveTo(e, e.x, e.y - d*1, .4, dt); return; }
     if(P.thrown){ moveTo(e, e.x, e.y, .2, dt); return; }
     const user = P.off === 0 && G.joy && !G.bot;
@@ -353,6 +466,7 @@ const FB = (() => {
   function handoff(rb){ const P = G.play; P.carrier = rb; rb.carrying = true; P.qb.holding = false; rb.route = []; if(rb.cid === 'biff' && !P.biffUsed){} Snd.play('hike'); }
   function stepRunRB(e, dt){
     const P = G.play, d = P.d;
+    if(P.keeper && P.kept && P.carrier){ const c = P.carrier, tg = P.ents.filter(q => q.team !== e.team && q.stun <= 0 && !q.eng && d*(q.y - c.y) > -1).sort((a, b) => D(a, c) - D(b, c))[0]; if(tg){ moveTo(e, tg.x, tg.y, .96, dt, 10); if(D(e, tg) < 1.1){ tg.stun = Math.max(tg.stun, .55); popAt(tg.x, tg.y + 1, 'LEAD BLOCK!', '#ffffff'); } } return; }
     if(!P.handed){ moveTo(e, e.x + (e.x < 15 ? 1.4 : -1.4), G.los + d*.2, .85, dt, 8); }
   }
   function stepCarrier(c, dt){
@@ -394,7 +508,8 @@ const FB = (() => {
     const P = G.play;
     if(D(ol, df) < 1.35){ ol.eng = df; df.eng = ol; const edge = (ol.st.pwr - df.st.pwr)*.03 + (ol.team === 0 && G.has('wanda') ? 0 : 0);
       const base = P.run ? 3.2 : 2.5; const hr = df.cid === 'gerald' ? -.5 : 0;
-      df.freeAt = P.t + clamp(base + edge + hr + rnd(-.35,.45) + (df.blitz ? -.45 : 0), .9, 5); Snd.play('hit', .3); }
+      const tac = (G.tac === 'forklift' && ol.team === 1 ? .5 : 0) + (G.tac === 'wall' && ol.team === 0 && P.run && yToGoal() < 25 ? -.6 : 0) + (G.tac === 'bigfoot' && ol.team === 0 ? -.25 : 0);
+      df.freeAt = P.screen ? P.t + rnd(.35, .6) : P.t + clamp(base + edge + hr + rnd(-.35,.45) + (df.blitz ? -.45 : 0) + (P.edge || 0)*.45 + tac, .7, 5.5); Snd.play('hit', .3); }
     else moveTo(ol, df.x + (df.x - ol.x)*.0, df.y + P.d*-0.0 + (ol.y - df.y)*.3, .95, dt, 12);
   }
   function stepDefense(dt){
@@ -408,16 +523,22 @@ const FB = (() => {
       if(e.eng) continue;
       if(e === control && myDef && !G.bot){ userDefend(e, dt); continue; }
       if(myDef && G.bot && e === control){ if(P.t > .42) botDefend(e, dt); continue; }
-      const react = P.t < .2 + (e.role === 'CB' || e.role === 'S' ? .12 : 0); if(react) continue;
-      const skill = df === 1 ? .9 + G.rv.rating*.0016 : .9 + G.fill*.0016;
+      const ed = P.edge || 0;
+      if(e.bite > 0 && !carrier){ e.bite -= dt; moveTo(e, e.x, G.los + d*1.2, .9, dt); continue; }
+      const react = P.t < .2 + (e.role === 'CB' || e.role === 'S' ? .12 : 0) + Math.max(0, ed)*.32 - Math.max(0, -ed)*.15 + (G.tac === 'chicken' && df === 1 ? .14 : 0); if(react) continue;
+      let skill = (df === 1 ? .9 + G.rv.rating*.0016 : .9 + G.fill*.0016)*(1 - .06*ed);
+      if(df === 1 && G.tac === 'bigfoot' && (e.role === 'CB' || e.role === 'S')) skill *= .92;
+      if(df === 1 && G.tac === 'overtime' && G.q >= 4) skill *= 1.04;
+      if(e.spy){ if(carrier && carrier.team !== df){ pursue(e, carrier, dt, skill*1.04); continue; } moveTo(e, qb.x, G.los + d*4.5, .95*skill, dt); continue; }
       if(carrier && carrier.team !== df){ pursue(e, carrier, dt, skill); continue; }
       if(carrier && carrier.team === df){ /* my side has ball: block for the carrier (opp AI defenders don't matter) */ pursue(e, carrier, dt, skill); continue; }
       if(P.run && P.handed === undefined){ if(e.role === 'DL') moveTo(e, e.x, G.los + d*.2, .9, dt); continue; }
-      if(P.run){ if(e.role === 'DL' || t > (e.role === 'LB' ? .62 : .95)) moveTo(e, P.rb.x, P.rb.y, .94*skill, dt); continue; }
+      if(P.run){ if(e.role === 'DL' || t > (e.crash ? .3 : e.role === 'LB' ? .62 : .95)) moveTo(e, P.rb.x, P.rb.y, .94*skill, dt); continue; }
       if(P.ball && !P.ball.done){ const b = P.ball; moveTo(e, b.tx, b.ty, .95*skill, dt); continue; }
       /* pass defense */
-      if(e.rush || e.blitz){ moveTo(e, qb.x, qb.y, 1.0*skill, dt); continue; }
-      const sh = P.call === 'shell' ? 1 : 0, cush = (e.role === 'CB' ? (sh ? 5.5 : 1.3) : e.role === 'S' ? (sh ? 5 : 1) : 1.5) + (P.call === 'blitz' ? -.8 : 0);
+      if(e.rush || e.blitz){ moveTo(e, qb.x, qb.y, (G.tac === 'bigfoot' && df === 1 ? 1.1 : 1.0)*skill, dt); continue; }
+      if(e.crash && t < .7){ moveTo(e, e.x, G.los + d*1.5, .9*skill, dt); continue; }
+      const sh = P.call === 'shell' ? 1 : 0, cush = (e.role === 'CB' ? (sh ? 5.5 : 1.3) : e.role === 'S' ? (sh ? 5 : 1) : 1.5) + (P.call === 'blitz' ? -.8 : 0) + ed*.9;
       if(e.cover){ const c = e.cover; if(e.role === 'S' && !e.zone){} const ty = c.y - (c.vy||0)*.24 + d*cush*(e.role === 'S' ? 1.6 : 1); moveTo(e, c.x - (c.vx||0)*.2, e.role === 'S' ? (d > 0 ? Math.max(ty, G.los + d*8) : Math.min(ty, G.los + d*8)) : ty, (e.role === 'S' ? .88 : .93)*skill, dt, 9); continue; }
       moveTo(e, e.x, G.los + d*6, .7, dt);
     }
@@ -468,9 +589,10 @@ const FB = (() => {
     for(const e of near){
       e.tkCd = .3;
       if(c.evade > 0){ popAt(c.x, c.y, c.cid === 'boo' ? 'PHASED!' : 'JUKED!', c.cid === 'boo' ? '#c9b8ff' : '#ffffff'); e.stun = .6; continue; }
+      if(c.shrug > 0 && c.cid === 'biff' && c.team === 0 && Math.random() < .12){ c.shrug = 0; popAt(c.x, c.y + 2, 'TOO PUMPED! FUMBLE!', '#ff9a4a'); Snd.play('big'); shake(12); G.stats.turn++; return endPlay({ type:'fumble', x:c.x, y:c.y, recover:e }); }
       if(c.shrug > 0){ c.shrug--; e.stun = .8; e.vx = e.vy = 0; popAt(c.x, c.y + 1, 'SHRUGGED OFF!', '#ffd23a'); Snd.play('hit', 1); shake(8); c.slow = .8; slowMo(.35, .3); continue; }
       const boost = e.dive > 0 ? .22 : 0, gang = Math.min(.18, (near.length - 1)*.09);
-      const p = clamp(.74 + (e.st.skl + e.st.pwr*.5 - c.st.skl - c.st.pwr*.5)*.0035 + boost + gang, .4, .96);
+      const p = clamp(.74 + (e.st.skl + e.st.pwr*.5 - c.st.skl - c.st.pwr*.5)*.0035 + boost + gang - (G.tac === 'gravy' && c.team === 1 ? .08 : 0) - (c.tired ? -.05 : 0), .4, .96);
       if(Math.random() < (c.asleep > 0 ? .99 : p)){ e.diveHit = true; return tackled(e, c); }
       e.stun = .55; c.slow = .5; popAt(c.x, c.y + 1, 'BROKE FREE!', '#9bff9b'); Snd.play('hit', .7);
     }
@@ -554,9 +676,11 @@ const FB = (() => {
   }
   function lateral(to){
     const P = G.play, c = P.carrier; if(!c || to === c || P.over) return;
-    const aw = G.aw('timmy'), sg = G.sg('timmy');
-    const risk = !aw && P.ents.some(e => e.team !== c.team && Math.hypot(e.x - (c.x+to.x)/2, e.y - (c.y+to.y)/2) < 1.6 && e.stun <= 0);
-    if(risk && Math.random() < .3){ popAt(c.x, c.y, 'FUMBLE!', '#ff4d6d'); const e = P.ents.filter(x => x.team !== c.team).sort((a,b) => D(a,c) - D(b,c))[0]; G.stats.turn += c.team === 0 ? 1 : 0; endPlay({ type:'fumble', x:c.x, y:c.y, recover:e }); return; }
+    const aw = G.aw('timmy'), sg = G.sg('timmy'), maxL = aw ? 3 : 2;
+    if(P.lat >= maxL){ popAt(c.x, c.y + 1, 'NO MORE PITCHES!', '#ffb0b0'); return; }
+    const risk = P.ents.some(e => e.team !== c.team && Math.hypot(e.x - (c.x+to.x)/2, e.y - (c.y+to.y)/2) < 1.8 && e.stun <= 0);
+    const pF = (.06 + .05*P.lat + (risk ? .24 : 0) + Math.min(.12, D(c, to)*.008))*(aw ? .5 : 1); tire('timmy', 4);
+    if(Math.random() < pF){ popAt(c.x, c.y, 'FUMBLE!', '#ff4d6d'); const e = P.ents.filter(x => x.team !== c.team).sort((a,b) => D(a,c) - D(b,c))[0]; G.stats.turn += c.team === 0 ? 1 : 0; endPlay({ type:'fumble', x:c.x, y:c.y, recover:e }); return; }
     c.carrying = false; P.carrier = to; to.carrying = true; to.route = []; to.boost = aw ? 2.5 : 1.6; P.lat++;
     popAt(to.x, to.y + 1.5, `GROUP PROJECT x${P.lat}`, '#ffe14a'); Snd.play('swap'); const ch = CH.timmy; if(P.lat === 1) UI.toast(`<b>Timmy:</b> ${pick(ch.lines)}`);
     P.latFx = { x1:c.x, y1:c.y, x2:to.x, y2:to.y, t:0 }; if(G.sg('timmy') >= 0) to.slow = 1.0;
@@ -581,7 +705,7 @@ const FB = (() => {
     const P = G.play, qb = P.qb; G.stats.sacks += by.team === 0 ? 1 : 0; if(by.team === 1) G.stats.turn += 0;
     Snd.play('sack'); shake(18); slowMo(.3, .45);
     popAt(qb.x, qb.y, by.cid === 'gerald' ? 'SORRY!! SACK!' : 'SACK!', '#ff4d6d');
-    if(by.cid === 'gerald'){ G.flus = 2; if(G.aw('gerald') && Math.random() < .35){ endPlay({ type:'fumble', x:qb.x, y:qb.y, recover:by }); UI.toast('<b>Gerald:</b> Oh no. I took the ball. So sorry!'); return; } UI.toast(`<b>Gerald:</b> ${pick(['So sorry! Scone?','Oh dear. Are you OK? Scone?','Terribly sorry about that!'])}`); }
+    if(by.cid === 'gerald'){ G.flus = 2; G.sit2.gerald = 2; if(G.aw('gerald') && Math.random() < .35){ endPlay({ type:'fumble', x:qb.x, y:qb.y, recover:by }); UI.toast('<b>Gerald:</b> Oh no. I took the ball. So sorry!'); return; } UI.toast(`<b>Gerald:</b> ${pick(['So sorry! Scone?','Oh dear. Are you OK? Scone?','Terribly sorry about that!'])}`); }
     endPlay({ type:'sack', x:qb.x, y:qb.y - P.d*1.8 });
   }
   function doTD(team, c){
@@ -598,6 +722,8 @@ const FB = (() => {
     const P = G.play; if(P.off !== 1 || P.over) return;
     if(!P.aiPlan){ P.aiPlan = { throwAt: 1.15 + Math.random()*1.1 }; }
     if(P.pass && !P.thrown && !P.carrier){
+      if(P.screen){ if(P.t > .9) aiThrow(P.rb); return; }
+      if(P.fake && P.t < 1.15) return;
       const qb = P.qb, press = P.rushers.filter(r => !r.eng && r.stun <= 0 && r.team === P.df).reduce((m, r) => Math.min(m, D(r, qb)), 99);
       if(P.t > P.aiPlan.throwAt || press < 3.3){
         const recs = P.ents.filter(e => e.team === 1 && ['WR','TE','RB'].includes(e.role) && e !== qb);
@@ -648,6 +774,16 @@ const FB = (() => {
     else if(G.sit.biff > 0) G.sit.biff--;
     if(G.flus > 0 && off === 1) G.flus--; else if(G.flus > 0 && off === 0 && !(r.type === 'sack')) { }
     G.ab.forEach(a => { if(a.cd > 0 && !(a.id === 'biff' && P.biffUsed)) a.cd--; });
+    /* v3: Momentum and fatigue */
+    { const meOff = wasMe;
+      if(P.intercepted){ const mine = P.off === 0; moAdd(mine ? MOMENTUM.gain.takeaway : -MOMENTUM.loss.turnover, mine ? 'TAKEAWAY' : 'TURNOVER'); }
+      else if(r.type === 'fumble'){ const mine = r.recover && r.recover.team === 0; moAdd(mine ? MOMENTUM.gain.takeaway : -MOMENTUM.loss.turnover, mine ? 'TAKEAWAY' : 'FUMBLE'); }
+      else if(r.type === 'sack') moAdd(meOff ? -MOMENTUM.loss.sacked : MOMENTUM.gain.sack, meOff ? 'SACKED' : 'SACK');
+      else if(text === 'TURNOVER ON DOWNS') moAdd(meOff ? -MOMENTUM.loss.turnover : MOMENTUM.gain.stop, meOff ? 'DOWNS' : 'STOP');
+      else if(meOff && r.type !== 'td' && gain >= 20) moAdd(MOMENTUM.gain.big + (sub.includes('FIRST DOWN') ? MOMENTUM.gain.first : 0), 'BIG PLAY');
+      else if(meOff && sub.includes('FIRST DOWN')) moAdd(MOMENTUM.gain.first, 'FIRST DOWN');
+      if(r.type === 'td' && r.team === 0) moAdd(MOMENTUM.gain.td, 'TOUCHDOWN');
+      fatigueAfter(P); if(off === 1 && G.sit2.gerald > 0) G.sit2.gerald--; }
     G.play.gain = gain; (G.stats.log = G.stats.log || []).push({ off:off, down:G.snapShot && G.snapShot.down, toGo:G.snapShot && G.snapShot.toGo, los:G.snapShot && Math.round(G.snapShot.los), kind:P.kind, type:r.type, gain:Math.round(gain), t:+P.t.toFixed(1), thrown:P.thrown, caught:!!P.caught }); Snd.play('whistle');
     if(r.type !== 'td' && !(r.type === 'pat2')) showBanner(text, sub, 1.3, col);
     else showBanner(text || 'TOUCHDOWN!', sub, 1.7, col);
@@ -692,20 +828,20 @@ const FB = (() => {
   }
 
   /* ---------- special teams ---------- */
-  function fgRange(){ const k = heroOf('K'), pw = k ? k.st.pwr : G.fill; return 26 + pw*.42 + (k && k.cid === 'dottie' ? 8 : 0); }
+  function fgRange(){ const k = heroOf('K'), pw = k ? k.st.pwr : G.fill, dt = abOf('dottie'); return 26 + pw*.42 + (k && k.cid === 'dottie' ? 4 + (dt && dt.armed ? 6 : 0) : 0); }
   function doPunt(team){
-    G.phase = 'special'; updChips(); const d = team === 0 ? 1 : -1; Snd.play('kick'); showBanner('PUNT!', '', 1.2);
+    G.phase = 'special'; updChips(); const d = team === 0 ? 1 : -1; Snd.play('kick'); showBanner('PUNT!', '', 1.2); if(team === 1) moAdd(MOMENTUM.gain.stop, 'STOP');
     let ny = G.los + d*(37 + rnd(-6, 8)); const tb = team === 0 ? ny >= 110 : ny <= 10; if(tb) ny = team === 0 ? 90 : 30;
     after(1.4, () => { G.poss = 1 - team; G.los = clamp(ny, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; if(tb) showBanner('TOUCHBACK', '', 1); updHUD(); after(tb ? 1.1 : .1, () => G.qt <= 0 ? quarterEnd() : precall()); });
   }
   function doFG(team){
     const dist = (team === 0 ? 110 - G.los : G.los - 10) + 17;
     if(team === 1 || G.bot){ const range = team === 1 ? 28 + G.rv.rating*.4 : fgRange(); const p = clamp(.96 - Math.max(0, dist - 28)*.012 - Math.max(0, dist - range)*.05, .08, .95); return fgResult(team, dist, Math.random() < p); }
-    const k = heroOf('K'), dot = k && k.cid === 'dottie'; G.phase = 'kick'; updChips();
+    const k = heroOf('K'), dta = abOf('dottie'), dot = !!(k && k.cid === 'dottie' && dta && dta.armed); G.phase = 'kick'; updChips(); if(dot){ dta.armed = false; dta.uses--; }
     const range = fgRange(); const win = clamp((.065 + (k ? k.st.skl : G.fill)*.0011)*(1.35 - dist/85)*(dot ? CH.dottie.sig.vals[G.sg('dottie')] : 1), .035, .3);
     const far = dist > range;
     const row = $('#callrow'); row.innerHTML = `<div style="width:100%;color:#fff;text-align:center"><div class="lil" style="font-size:20px;text-shadow:0 2px 0 #000;margin-bottom:6px">${Math.round(dist)}-YARD FIELD GOAL${far ? ' (out of range!)' : ''}</div><div id="kmeter" style="position:relative;height:34px;margin:0 14px;border:4px solid #2a1a33;border-radius:20px;background:linear-gradient(90deg,#c0203a,#ffb000 30%,#3fd06a 50%,#ffb000 70%,#c0203a);overflow:hidden"><div style="position:absolute;left:${50 - win*50}%;width:${win*100}%;top:0;bottom:0;background:rgba(255,255,255,.55);border-left:3px solid #fff;border-right:3px solid #fff"></div><div id="kcur" style="position:absolute;top:-2px;bottom:-2px;width:8px;background:#2a1a33;left:0"></div></div><button class="btn lg green" id="kbtn" style="margin-top:10px">KICK!</button></div>`;
-    hint(dot ? 'Nana Dottie widens the sweet spot! Tap when the bar is in the white zone.' : 'Tap KICK when the marker is inside the white zone.');
+    hint(dot ? 'Butterscotch! Nana Dottie widens the sweet spot. Tap in the white zone.' : 'Tap KICK when the marker is inside the white zone.');
     const t0 = performance.now(); let stopped = false, pos = 0;
     const speed = 1.7 + dist/60;
     const upd = () => { if(stopped || G.over) return; pos = (Math.sin((performance.now() - t0)/1000*speed*Math.PI)*.5 + .5); const c = $('#kcur'); if(c) c.style.left = `calc(${pos*100}% - 4px)`; requestAnimationFrame(upd); }; upd();
@@ -728,7 +864,7 @@ const FB = (() => {
     const box = UI.el(`<div class="resultbox" id="decree"><div style="width:100%"><div class="lil" style="text-align:center;font-size:30px;color:#fff;-webkit-text-stroke:6px #2a1a33;paint-order:stroke fill;margin-bottom:10px;text-shadow:0 4px 0 #2a1a33">EXECUTIVE ORDER</div><div class="mut" style="text-align:center;color:#e6dcff;margin:-4px 0 10px">The Mayor rewrites the rules. Pick one!</div><div class="cards3" style="flex-wrap:wrap">${cards.map((c,i) => `<div class="rule" data-rule="${c.id}" style="animation-delay:${i*.12}s;flex:1 1 ${n > 3 ? 44 : 30}%"><span class="ri">${c.icon}</span>${c.n}<span>${c.d}</span></div>`).join('')}</div><div style="text-align:center;margin-top:12px"><button class="btn sm gray" id="decx">Cancel</button></div></div></div>`);
     hud.appendChild(box);
     $('#decx').onclick = () => { box.remove(); G.phase = 'precall'; };
-    $$('.rule', box).forEach(el => el.onclick = () => { const id = el.dataset.rule; box.remove(); G.phase = 'precall'; applyRule(id); a.uses--; a.used = true; updChips(); });
+    $$('.rule', box).forEach(el => el.onclick = () => { const id = el.dataset.rule; box.remove(); G.phase = 'precall'; G.mo -= moCost('mayor'); updMo(); tire('mayor', 8); applyRule(id); a.uses--; a.used = true; updChips(); });
   }
   function applyRule(id){
     const d = dir(); Snd.play('stinger', 2); UI.toast(`<b>Mayor:</b> ${pick(CH.mayor.lines)}`);
@@ -745,7 +881,7 @@ const FB = (() => {
     G.timers = []; Snd.play('rewind'); UI.flash('#8ad8ff', .6, 700); const cost = CH.doc.sig.vals[G.sg('doc')];
     G.poss = sn.poss; G.los = sn.los; G.down = sn.down; G.toGo = sn.toGo; G.fdY = sn.fdY; G.score = sn.score.slice(); G.q = sn.q; G.qt = Math.max(1, sn.qt - cost); G.sit = { ...sn.sit }; G.flus = sn.flus; G.drive = { ...sn.drive }; G.tax = sn.tax;
     sn.ab.forEach((s, i) => { if(G.ab[i] && G.ab[i].id !== 'rewind'){ G.ab[i].cd = s.cd; G.ab[i].uses = s.uses; G.ab[i].armed = s.armed; } });
-    const rw = abOf('rewind'); if(rw) rw.uses = 0;
+    const rw = abOf('rewind'); if(rw) rw.uses = 0; G.keyed = sn.kind || null;
     showBanner('REWIND!', `-${cost}s on the clock`, 1.4, '#8ad8ff'); hint(''); G.pat = false; G.pat2 = false;
     after(1.3, () => precall());
   }
@@ -753,20 +889,23 @@ const FB = (() => {
 
   /* ================= Season 2: Bat Trick ================= */
   function doBat(){
-    const a = abOf('bat'), y = batYards(), d = dir(), togo = yToGoal(); a.uses--; G.phase = 'special'; updChips();
+    const a = abOf('bat'), d = dir(), togo = yToGoal(); let y = batYards(); a.uses--; G.phase = 'special'; G.mo -= moCost('bat'); updMo(); updChips();
+    const sun = G.tac === 'sunlight' ? .5 : (G.floods || (G.field && G.field.dark)) ? 0 : .25; let burnt = false; if(Math.random() < sun){ y = Math.round(y/2); burnt = true; }
     Snd.play('swap'); shake(10); UI.toast(`<b>The Count:</b> ${pick(CH.count.lines)}`); G.qt -= 4; G.stats.ab = G.stats.ab || {}; G.stats.ab.bat = (G.stats.ab.bat || 0) + 1;
     G.parts.push(...Array.from({ length:26 }, () => ({ x:rnd(8, 22), y:G.los + d*rnd(0, 6), vx:rnd(-4, 4), vy:d*rnd(4, 14), life:1.1, col:pick(['#2a1030','#7a3a8a','#c9a0ff']), s:5, g:0 })));
+    if(burnt){ showBanner('SUNBURN!', `The bat only made ${y} yards`, 1.6, '#ffb070'); }
     if(y >= togo - .01){
       const pts = G.tax ? 8 : (G.R.tdPts || 6); G.tax = false; G.score[0] += pts; G.stats.td++; Snd.play('td'); Snd.roar(1); updHUD();
       showBanner('BAT TOUCHDOWN!', `+${pts} points. Untouchable.`, 1.8, '#c9a0ff');
       return after(2, () => { G.pat = true; G.patTeam = 0; G.los = 98; G.poss = 0; setDown(1, 3); precallPat(); });
     }
+    if(burnt && y < G.toGo){ G.los = clamp(G.los + d*y, 11, 109); G.toGo = Math.max(1, G.toGo - y); G.poss = 1; G.los = clamp(G.los, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false }; showBanner('TURNOVER ON DOWNS', 'Should have stayed in the shade', 1.6, '#ff8aa0'); moAdd(-MOMENTUM.loss.turnover); updHUD(); setUpFormation(); return after(1.8, () => G.qt <= 0 ? quarterEnd() : precall()); }
     G.los = clamp(G.los + d*y, 11, 109); setDown(1, 10); G.drive = { stopUsed:false, speedUsed:false, freeze:false, biffSurge:false };
     showBanner('BAT TRICK!', `+${y} yds · FIRST DOWN`, 1.6, '#c9a0ff'); Snd.play('cheer', .6); updHUD(); setUpFormation();
     after(1.8, () => G.qt <= 0 ? quarterEnd() : precall());
   }
   /* Boo flickers: SOLID for sig% of every 1.8s cycle (measured from the snap) */
-  function booSolid(){ const P = G.play, frac = CH.boo.sig.vals[G.sg('boo')]/100, t = (P ? Math.max(0, P.t) : 0) + .35; return (t % 1.8)/1.8 < frac; }
+  function booSolid(){ const P = G.play, frac = CH.boo.sig.vals[G.sg('boo')]/100 - (G.tac === 'sunlight' ? .15 : 0), t = (P ? Math.max(0, P.t) : 0) + .35; return (t % 1.8)/1.8 < frac; }
 
   /* ================= the monthly event modes (rules come from EVENTS[m].rules) ================= */
   const PRANKS = [ { id:'ice', n:'ICE RINK', sub:'Everyone skids' }, { id:'turbo', n:'TURBO', sub:'Everyone is 25% faster' }, { id:'moon', n:'MOON GRAVITY', sub:'Passes float, hands are sticky' }, { id:'big', n:'BIG HEADS', sub:'Tackles are easier. Heads are huge.' } ];
@@ -872,7 +1011,7 @@ const FB = (() => {
     return `<div class="sbd"><div class="tm" style="background:${MY.j}"><small>HAIL MARY</small><span id="sc0">0</span></div><div class="mid"><span id="sq">Q1</span><b id="sclock" style="font-size:18px">0:45</b></div><div class="tm" style="background:${rv.col[0]};color:${rv.col[1] === '#fff3c4' ? '#fff' : '#fff'}"><small>${rv.team.toUpperCase()}</small><span id="sc1">0</span></div></div>
       <div class="dd" id="dd"></div><div class="pp"><button class="chipbtn" id="mpause" style="background:linear-gradient(#cbb8ff,#7a5aff)"><b class="lil" style="font-size:16px;color:#fff">II</b></button></div>
       <div class="hint hidden" id="mhint"></div>
-      <div class="mbar"><div class="abrow" id="abrow"></div><div class="playrow" id="callrow"></div></div>`;
+      <div class="mbar"><div class="mo" id="mo"></div><div class="abrow" id="abrow"></div><div class="playrow" id="callrow"></div></div>`;
   }
   function updHUD(){
     if(!$('#sc0')) return; $('#sc0').textContent = G.score[0]; $('#sc1').textContent = G.score[1];
@@ -882,11 +1021,12 @@ const FB = (() => {
   }
   function updChips(){
     const row = $('#abrow'); if(!row) return;
-    const vis = a => { if(G.phase === 'kick' || G.phase === 'decree' || G.phase === 'intro' || G.phase === 'special') return false; if(a.id === 'rewind') return true; if(a.id === 'bat') return false; if(['gus','dale','nancy'].includes(a.id)) return G.poss === 1; if(['biff','pete','stop','mayor','horn'].includes(a.id)) return G.poss === 0; return true; };
+    const vis = a => { if(G.phase === 'kick' || G.phase === 'decree' || G.phase === 'intro' || G.phase === 'special') return false; if(a.id === 'rewind') return true; if(a.id === 'bat') return false; if(['gus','dale','nancy'].includes(a.id)) return G.poss === 1; if(['biff','pete','stop','mayor','horn','twins'].includes(a.id)) return G.poss === 0; if(a.id === 'dottie') return G.poss === 0 && G.down === 4; return true; };
     row.innerHTML = G.ab.filter(vis).map(a => {
       const ready = abReady(a), nm = a.id === 'biff' && G.sit.biff > 0 ? `zZ ${G.sit.biff}` : a.name;
       const cd = a.cd > 0 ? a.cd : a.uses <= 0 ? '✕' : (a.id === 'biff' && G.sit.biff > 0) ? '🪑' : '';
-      return `<div class="abw"><button class="abtn ${a.armed ? 'armed' : ready ? 'ready' : ''}" data-ab="${a.id}">${ic(a.icon)}${cd !== '' ? `<div class="cdn">${cd}</div>` : ''}</button><span class="nm">${nm}</span></div>`;
+      const mc = moCost(a.id), st = fatOf(a.cid);
+      return `<div class="abw"><button class="abtn ${a.armed ? 'armed' : ready ? 'ready' : ''} ${mc > G.mo && !a.armed ? 'poor' : ''}" data-ab="${a.id}">${ic(a.icon)}${cd !== '' ? `<div class="cdn">${cd}</div>` : ''}${mc ? `<i class="mc">${mc}</i>` : a.uses < 50 && a.uses > 0 ? `<i class="mc ch">×${a.uses}</i>` : ''}<i class="stb"><i style="width:${st}%;background:${st < 38 ? '#ff5a5a' : st < 60 ? '#ffd23a' : '#6dff8d'}"></i></i></button><span class="nm">${nm}</span></div>`;
     }).join('');
   }
 
@@ -899,12 +1039,18 @@ const FB = (() => {
       const ab = e.target.closest('[data-ab]'); if(ab){ Snd.unlock(); useAbility(ab.dataset.ab); }
     };
     cv.onpointerdown = e => {
+      if(G && G.phase === 'precall' && !G.over && !G.paused && !G.pat && G.ents){ const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
+        const roles = G.poss === 1 ? ['LB','CB','S'] : ['WR','TE','RB'], c = G.ents.filter(q => q.team === 0 && roles.includes(q.role)).sort((a, b) => D(a, w) - D(b, w))[0];
+        if(c && D(c, w) < 2.6){ ptr = { pre:c, id:e.pointerId }; try{ cv.setPointerCapture(e.pointerId); }catch(_){} } return; }
       if(!G || G.phase !== 'live' || G.over || G.paused) return; const r = cv.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top; Snd.unlock();
       ptr = { id:e.pointerId, sx:x, sy:y, x, y, t0:performance.now(), moved:false, rec:null, drawing:false, path:[] };
       const P = G.play; if(P && P.pass && !P.thrown && P.off === 0){ const w = toWorld(x, y); const rec = P.ents.filter(q => q.team === 0 && ['WR','TE','RB'].includes(q.role)).sort((a,b2) => Math.hypot(a.x-w.x, a.y-w.y) - Math.hypot(b2.x-w.x, b2.y-w.y))[0]; if(rec && Math.hypot(rec.x-w.x, rec.y-w.y) < 3.2) ptr.rec = rec; }
       try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     };
     cv.onpointermove = e => {
+      if(ptr && ptr.pre && G && G.phase === 'precall'){ const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top), c = ptr.pre, d = dir();
+        c.x = clamp(w.x, 1, 29); if(G.poss === 1) c.y = G.los + (-d)*clamp((w.y - G.los)*(-d), 1.4, 18); else if(c.role === 'RB') c.y = G.los - d*clamp((G.los - w.y)*d, 2.5, 7.5);
+        if(!G.hints.pos){ G.hints.pos = 1; hint(G.poss === 1 ? 'Positioned! Shade a defender toward where you think the play goes.' : 'Alignment set: routes start from here.'); } return; }
       if(!ptr || !G || G.phase !== 'live') return; const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top;
       const dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy, dist = Math.hypot(dx, dy); if(dist > 12) ptr.moved = true;
       const P = G.play;
@@ -916,9 +1062,9 @@ const FB = (() => {
       if(!ptr.rec || (ptr.rec && P && P.hotMax === 0)){ const k = Math.min(1, dist/46); if(dist > 10) G.joy = { x:dx/dist*k, y:-dy/dist*k }; else G.joy = null; }
     };
     const up = e => {
-      if(!ptr || !G) return; const p = ptr; ptr = null; G.joy = null; if(G.phase !== 'live' || G.over) return;
+      if(!ptr || !G) return; const p = ptr; ptr = null; G.joy = null; if(p.pre){ Snd.play('tap'); return; } if(G.phase !== 'live' || G.over) return;
       const P = G.play; if(!P) return; const dt = performance.now() - p.t0;
-      if(p.drawing && p.path.length > 1 && p.rec){ p.rec.route = p.path.slice(); P.hot++; popAt(p.rec.x, p.rec.y + 2, 'HOT ROUTE!', '#ffd23a'); Snd.play('ability'); if(P.hot === 1) UI.toast(`<b>Wanda:</b> ${pick(CH.wanda.lines)}`); return; }
+      if(p.drawing && p.path.length > 1 && p.rec){ p.rec.route = p.path.slice(); P.hot++; G.hotLeft = Math.max(0, G.hotLeft - 1); if(G.hotLeft === 0) after(.4, () => popAt(15, G.los + 4, 'WANDA IS OUT OF WHISTLE', '#ffd0a0')); popAt(p.rec.x, p.rec.y + 2, 'HOT ROUTE!', '#ffd23a'); Snd.play('ability'); if(P.hot === 1) UI.toast(`<b>Wanda:</b> ${pick(CH.wanda.lines)}`); return; }
       const tap = !p.moved && dt < 400; if(!tap && !p.rec) return;
       const w = toWorld(p.sx, p.sy);
       if(P.pass && !P.thrown && P.off === 0){ const rec = p.rec || P.ents.filter(q => q.team === 0 && ['WR','TE','RB'].includes(q.role)).sort((a,b2) => Math.hypot(a.x-w.x, a.y-w.y) - Math.hypot(b2.x-w.x, b2.y-w.y))[0]; if(rec) throwTo(rec); return; }
@@ -934,7 +1080,7 @@ const FB = (() => {
     const rv = G.rv, p = Math.random(), s = G.down === 4;
     G.phase = 'special';
     if(G.down === 4){ const gl = yToGoal(), fgD = gl + 17; if(fgD <= 28 + rv.rating*.4 + 6 && !G.ot){ return after(.2, () => doFG(1)); } if(G.toGo > 2 || gl > 55 && !G.ot) return after(.2, () => doPunt(1)); }
-    const kind = p < Math.max(rv.pass, .5) ? (Math.random() < .3 ? 'deep' : 'quick') : 'run';
+    const kind = G.oppKind || (p < Math.max(rv.pass, .5) ? 'quick' : 'run');
     G.phase = 'precall'; startPlay(kind, call);
   }
 
@@ -942,22 +1088,25 @@ const FB = (() => {
   function botCall(){
     if(G.poss === 0){
       if(G.pat){ return choose('patk'); }
-      if(G.down === 4 && !G.ot){ const gl = yToGoal(); const bt = abOf('bat'); if(bt && abReady(bt) && Math.random() < .9) return choose('bat'); if(gl + 17 <= fgRange()) return choose('fg'); if(G.toGo <= 2 && gl < 60 && Math.random() < .6) return choose('run'); return choose('punt'); }
-      const ab = abOf('biff'); if(ab && abReady(ab) && Math.random() < .5) useAbility('biff'); const hb = abOf('horn'); if(hb && abReady(hb) && !hb.armed && Math.random() < .5) useAbility('horn'); const mb = abOf('mayor'); if(mb && abReady(mb) && G.down >= 3 && Math.random() < .5){ G.phase = 'precall'; applyRule(pick(['fifth','eminent','ref','tax','filibuster'])); mb.uses--; }
-      const r = Math.random(); return choose(r < .5 ? 'quick' : r < .72 ? 'deep' : 'run');
+      if(G.down === 4 && !G.ot){ const gl = yToGoal(); const bt = abOf('bat'); if(bt && abReady(bt) && Math.random() < .9) return choose('bat'); const dk = abOf('dottie'); if(dk && abReady(dk) && !dk.armed) useAbility('dottie'); if(gl + 17 <= fgRange()) return choose('fg'); if(G.toGo <= 2 && gl < 60 && Math.random() < .6) return choose('run'); return choose('punt'); }
+      const ab = abOf('biff'); if(ab && abReady(ab) && Math.random() < .5) useAbility('biff'); const hb = abOf('horn'); if(hb && abReady(hb) && !hb.armed && Math.random() < .5) useAbility('horn'); const mb = abOf('mayor'); if(mb && abReady(mb) && G.down >= 3 && Math.random() < .5){ G.phase = 'precall'; G.mo -= moCost('mayor'); applyRule(pick(['fifth','eminent','ref','tax','filibuster'])); mb.uses--; }
+      const tw = abOf('twins'); if(tw && abReady(tw) && !tw.armed && Math.random() < .35) useAbility('twins');
+      const r = Math.random(); return choose(r < .5 && !G.jam ? bestVs(G.shownCall) : r < .68 ? 'quick' : r < .8 ? 'deep' : r < .92 ? 'run' : pick(PL_IDS));
     }
-    G.myCall = pick(['bal','bal','blitz','shell']); opponentPlay(G.myCall);
+    const rd = G.oppShown === 'heavy' ? pick(['goal','spy','bal']) : pick(['shell','bal','blitz']);
+    G.myCall = Math.random() < .55 ? rd : pick(DC_IDS); opponentPlay(G.myCall);
   }
   function botTick(dt){
     if(G.phase !== 'live' || !G.play || G.play.over) return; const P = G.play;
     if(P.t < 0) return;
-    if(P.off === 0 && P.pass && !P.thrown && P.t > 1.0 + (P.bt || (P.bt = Math.random()*.9))){
+    if(P.off === 0 && P.pass && !P.thrown && P.screen && P.t > .85) throwTo(P.rb);
+    if(P.off === 0 && P.pass && !P.thrown && P.t > (P.fake ? 1.4 : 1.0) + (P.bt || (P.bt = Math.random()*.9))){
       const open = P.ents.filter(e => e.team === 0 && ['WR','TE','RB'].includes(e.role)).map(r => ({ r, s:Math.min(...P.ents.filter(e => e.team === 1).map(e => D(e, r))) + (Math.abs(r.y - G.los)*.05) })).sort((a,b) => b.s - a.s)[0];
       if(open && (open.s > 3 || P.t > 2.3)) throwTo(open.r);
     }
     if(P.carrier && P.carrier.team === 0){ const v = aiCarrierDir(P.carrier); G.joy = { x:v.x, y:v.y }; const near = P.ents.some(e => e.team === 1 && D(e, P.carrier) < 2.4 && e.stun <= 0); if(near && Math.random() < .03 && !P.carrier.jukeCd){ juke(); } }
     else if(P.df === 0 && P.ctrl){ const tg = P.carrier || P.qb; G.joy = null; if(D(P.ctrl, tg) < 3.2 && Math.random() < .08) dive(); }
-    for(const a of G.ab){ if(!['rewind','mayor','biff','horn','bat'].includes(a.id) && abReady(a) && Math.random() < .02) useAbility(a.id); }
+    for(const a of G.ab){ if(!['rewind','mayor','biff','horn','bat','twins','dottie'].includes(a.id) && abReady(a) && Math.random() < .02) useAbility(a.id); }
   }
   function botDefend(e, dt){ const P = G.play, tg = P.carrier || (P.ball && !P.ball.done ? { x:P.ball.tx, y:P.ball.ty } : P.qb); moveTo(e, tg.x, tg.y, .98, dt, 10); }
 
@@ -1076,20 +1225,23 @@ const FB = (() => {
     if(e.role === 'QB' && !e.hero){ g.fillStyle = '#fff'; g.fillRect(-s*.2, -s*1.2, s*.4, s*.14); }
     if(G.look && G.look.hat && e.role !== 'OL'){ g.font = `${s*(e.hero ? 1.1 : .9)}px serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(G.look.hat, 0, -s*(e.hero ? 1.4 : 1.55) - hs*(e.hero ? .78 : .35)); }
     if(e.sleepy > 0 || e.asleep > 0){ g.font = `${s*.8}px 'Lilita One'`; g.textAlign = 'center'; g.fillStyle = '#d6c8ff'; g.strokeStyle = '#2a1a33'; g.lineWidth = 3; const zy = -s*3.2 - Math.sin(G.t*4)*3; g.strokeText('Zzz', s*.4, zy); g.fillText('Zzz', s*.4, zy); }
+    if(e.tired && e.team === 0 && e.hero){ g.font = `${s*.75}px serif`; g.textAlign = 'center'; g.fillText('💦', s*.9, -s*2.6 - Math.abs(Math.sin(G.t*5))*3); }
     if(e.drowsy > 0){ g.font = `${s*.8}px 'Lilita One'`; g.textAlign = 'center'; g.fillStyle = '#7af0c0'; g.fillText('...', 0, -s*3.1); }
     g.restore();
     /* status */
     if(e.frozen > 0){ g.fillStyle = 'rgba(255,60,80,.35)'; g.beginPath(); g.arc(x, y - s, s*1.2, 0, 7); g.fill(); g.font = '12px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('STOP', x, y - s*3.1); }
     if(e.shrug > 0 && e.team === 0){ g.font = '12px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 3; g.strokeText('💪', x, y - s*3); g.fillText('💪', x, y - s*3); }
     if(P && P.pass && !P.thrown && P.off === 0 && ['WR','TE','RB'].includes(e.role) && e.team === 0 && P.t > 0){
-      const info = openness(P, e); let col = (G.has('terry') && info) ? info.col : '#fff'; if(e.cid === 'boo') col = booSolid() ? '#ffffff' : '#9b7bff';
+      const live = G.has('terry') && P.t < strWin(); if(G.has('terry') && !live && !P.staticT){ P.staticT = 1; popAt(15, G.los + P.d*9, 'Red String: STATIC...', '#d0c8e8'); }
+      const info = openness(P, e); let col = (live && info) ? info.col : '#fff'; if(e.cid === 'boo') col = booSolid() ? '#ffffff' : '#9b7bff';
       g.strokeStyle = col; g.lineWidth = 3.5; g.setLineDash([5, 4]); g.lineDashOffset = -G.t*20; g.beginPath(); g.ellipse(x, y + 2, s*1.15, s*.6, 0, 0, 7); g.stroke(); g.setLineDash([]);
-      if(G.has('terry') && info && info.best){ g.font = '20px Lilita One'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 4; g.textAlign = 'center'; g.strokeText('★', x, y - s*3.0); g.fillText('★', x, y - s*3.0); }
+      if(live && info && info.best){ g.font = '20px Lilita One'; g.fillStyle = '#ffd23a'; g.strokeStyle = '#2a1a33'; g.lineWidth = 4; g.textAlign = 'center'; g.strokeText('★', x, y - s*3.0); g.fillText('★', x, y - s*3.0); }
       if(e.route && e.route.length){ g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4,5]); g.beginPath(); g.moveTo(x, y); for(const w of e.route) g.lineTo(wx(w.x), wy(w.y)); g.stroke(); g.setLineDash([]); }
     }
     if(P && P.off === 0 && P.pass && !P.thrown && !P.over && e.team === 1 && e.rush && !e.eng && e.stun <= 0 && P.t > 0.2 && D(e, P.qb) < 7){ const pr = 1 + Math.sin(G.t*14)*.12; g.save(); g.translate(x, y - s*2.9); g.scale(pr, pr); g.fillStyle = '#ff2f4f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '16px Lilita One'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, 1); g.restore(); }
-    if(G.has && G.has('terry') && G.aw('terry') && G.phase === 'precall' && G.poss === 0 && e.team === 1 && e.role === 'LB'){ const bl = G.rv.blitz > .15; g.font = '22px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#ff3a4a'; g.strokeStyle = '#fff'; g.lineWidth = 4; if(bl){ g.strokeText('!', x, y - s*2.7); g.fillText('!', x, y - s*2.7); } }
+    if(G.has && G.has('terry') && G.aw('terry') && G.phase === 'precall' && G.poss === 0 && e.team === 1 && e.role === 'LB'){ const bl = G.aiCall === 'blitz'; g.font = '22px Lilita One'; g.textAlign = 'center'; g.fillStyle = '#ff3a4a'; g.strokeStyle = '#fff'; g.lineWidth = 4; if(bl){ g.strokeText('!', x, y - s*2.7); g.fillText('!', x, y - s*2.7); } }
   }
+  const strWin = () => (2.2 + G.sg('terry')*.25 + (G.aw('terry') ? .6 : 0))*(G.tac === 'brass' || G.tac === 'owls' ? .5 : 1);
   function openness(P, e){
     const ds = P.ents.filter(q => q.team === 1 && q.stun <= 0).map(q => D(q, e)); const sep = Math.min(...ds);
     const recs = P.ents.filter(q => q.team === 0 && ['WR','TE','RB'].includes(q.role)); let bestSep = -1, best = null; for(const r of recs){ const s2 = Math.min(...P.ents.filter(q => q.team === 1).map(q => D(q, r))); if(s2 > bestSep){ bestSep = s2; best = r; } }

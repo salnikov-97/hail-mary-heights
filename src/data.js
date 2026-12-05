@@ -13,7 +13,7 @@ const RES = {
   bucks:   { n:'Bucks',   c:'#ffd23f', c2:'#e08a00', blurb:'Builds & ranks up your town.' },
   snacks:  { n:'Snacks',  c:'#ff9a3c', c2:'#c0481a', blurb:'Feeds players: levels them up.' },
   hype:    { n:'Hype',    c:'#ff4d73', c2:'#b0123f', blurb:'Fuels Game Day kick-offs.' },
-  nuggets: { n:'Nuggets', c:'#ffc21a', c2:'#c77700', blurb:'Premium golden nuggets.' },
+  nuggets: { n:'Nuggets', c:'#f2a52e', c2:'#c4691a', blurb:'Golden Gridiron Nuggets: crispy, laced, premium. Packs, skins and speed-ups.' },
 };
 const RES3 = ['bucks','snacks','hype'];
 
@@ -36,16 +36,16 @@ const CHARS = [
    quote:'Do you even lift, bro? Rhetorical. I lift EVERYTHING.',
    lines:["Gains don't collect themselves, Coach!","Gary and Kevin say hi. (His biceps.)","Protein shake o'clock!"],
    ab:{ name:'Protein Rush', kind:'pre', icon:'dumbbell',
-        desc:'Arm before a run. Biff\'s next carry shrugs off {sig} tackle attempt(s)... then he unfolds a camping chair and sits out the next 2 plays.' },
+        desc:'Arm before a run (1 Momentum). Biff\'s next carry shrugs off {sig} tackle attempt(s), but he is so pumped he may FUMBLE (12%)... then he unfolds a camping chair and sits out the next 2 plays.' },
    aw:{ name:'Chair Day Off', desc:'The nap shrinks to 1 play, and Biff comes back with a Protein Surge: +15% speed for the rest of the drive.' },
-   sig:{ label:'Tackles shrugged off', vals:[1,1,1,2,2,3] } },
+   sig:{ label:'Tackles shrugged off', vals:[1,1,1,2,2,2] } },
 
  { id:'dottie', name:'Nana Dottie Dynamite', short:'Dottie', title:'The Bingo Grandma', pos:'K', rar:0,
    bld:{ name:'Dottie\'s Bake Sale & Bingo', res:'snacks', label:"Dottie's Bingo" }, stats:{ spd:34, skl:56, pwr:60 },
    quote:'Take a butterscotch, dear. Now stand back.',
    lines:["Take a butterscotch, dear.","Bingo! ...oh, wrong game.","Back in my day we kicked uphill. Both ways."],
-   ab:{ name:'Butterscotch Boost', kind:'passive', icon:'candy',
-        desc:'Field goals: the sweet spot is x{sig} wider and Dottie\'s range is +8 yards. (She also brought snacks.)' },
+   ab:{ name:'Butterscotch Boost', kind:'pre', icon:'candy',
+        desc:'A tin of 2 butterscotches a game (3 at Signature 4+). Arm one before a field goal: the sweet spot is x{sig} wider and +6 yards of range. No candy left? A normal kick.' },
    aw:{ name:'Hip Replacement Hype', desc:'Field goals of 45+ yards are worth 4 points. The crowd goes feral for Nana.' },
    sig:{ label:'Sweet-spot width', vals:[1.4,1.46,1.52,1.58,1.65,1.8], fmt:v=>'x'+v } },
 
@@ -53,8 +53,8 @@ const CHARS = [
    bld:{ name:'Mulligan\'s Super Suds Car Wash', res:'bucks', label:"Super Suds Wash" }, stats:{ spd:50, skl:50, pwr:46 },
    quote:'Somebody\'s gotta clean it.',
    lines:["Somebody's gotta clean it.","I don't get paid enough for this. I don't get paid.","Mind the floor."],
-   ab:{ name:'Wet Floor', kind:'live', icon:'wetfloor', cd:2,
-        desc:'Defense: tap to drop a Wet Floor sign in the ball carrier\'s path. The first runner through slips for a beat. Puddle lasts {sig}s.' },
+   ab:{ name:'Wet Floor', kind:'live', icon:'wetfloor', cd:3,
+        desc:'Defense (1 Momentum, 3-play cooldown): drop a Wet Floor sign in the carrier\'s path. Anyone who runs through slips, YOUR defenders too. Puddle lasts {sig}s.' },
    aw:{ name:'Mop Bucket Mayhem', desc:'The puddle doubles in size and slows everyone who steps in it by 35%.' },
    sig:{ label:'Puddle lifetime (s)', vals:[4,4.5,5,5.5,6,7.5] } },
 
@@ -63,25 +63,25 @@ const CHARS = [
    quote:'So sorry! Oh dear. Scone?',
    lines:["So sorry! Scone?","Oh dear, did I do that?","Fresh from the oven, and so am I!"],
    ab:{ name:'Terribly Sorry', kind:'passive', icon:'scone',
-        desc:'Gerald\'s sacks are guaranteed within {sig} yards of the QB. The flustered QB throws wild on the next snap.' },
+        desc:'Gerald\'s sacks are guaranteed within {sig} yards of the QB and fluster the next throw. Then he feels terrible and sits out the next defensive play apologizing.' },
    aw:{ name:'Scone Strip', desc:'Gerald\'s sacks also strip the ball 35% of the time. Turnover! (He feels awful.)' },
-   sig:{ label:'Guaranteed-sack radius (yd)', vals:[1.5,1.6,1.7,1.8,1.95,2.2] } },
+   sig:{ label:'Guaranteed-sack radius (yd)', vals:[1.3,1.4,1.5,1.6,1.7,1.9] } },
 
  { id:'terry', name:'Tinfoil Terry Pickles', short:'Terry', title:'The Conspiracy DJ', pos:'QB', rar:1,
    bld:{ name:'Pickles\' Pirate Radio Shack', res:'hype', label:"Pirate Radio" }, stats:{ spd:48, skl:60, pwr:52 },
    quote:'The defense is a LIE, and I have the diagram.',
    lines:["The defense is a LIE.","Wake up, sheeple! Also: great receipts.","I have a diagram. It's mostly string."],
    ab:{ name:'Red String', kind:'passive', icon:'string',
-        desc:'Terry connects the dots: every receiver shows how open he is (green / yellow / red) with the best target starred, and wild throws scatter {sig}% less.' },
-   aw:{ name:'I KNEW IT!', desc:'Before the snap Terry also exposes the blitzers (marked with a red "!") and whether it is a run or a pass.' },
-   sig:{ label:'Scatter reduction (%)', vals:[30,36,42,48,54,65] } },
+        desc:'For the first few seconds after the snap Terry broadcasts how open every receiver is (green / yellow / red, best target starred); then static. Throws scatter {sig}% less. Tubas and owls jam him.' },
+   aw:{ name:'I KNEW IT!', desc:'Terry sees through every disguise: before the snap he names the defense\'s exact call (and the play that beats it), marks the blitzers, and on defense calls out their play.' },
+   sig:{ label:'Scatter reduction (%)', vals:[25,28,32,36,40,50] } },
 
  { id:'pete', name:'Pizza Pete Marinara', short:'Pete', title:'The Delivery Daredevil', pos:'WR', rar:1,
    bld:{ name:'Marinara\'s Pizza Palace', res:'snacks', label:"Marinara's Pizza" }, stats:{ spd:64, skl:54, pwr:42 },
    quote:'30 minutes or it\'s free! (It is never 30 minutes.)',
    lines:["30 minutes or it's free!","Hot and fresh, no refunds!","Extra cheese, extra speed."],
    ab:{ name:'Hot Delivery', kind:'live', icon:'pizza', cd:3,
-        desc:'Tap to toss a pizza downfield. The two nearest defenders abandon the play to chase it for {sig}s. Mmm.' },
+        desc:'1 Momentum, 3-play cooldown: toss a pizza downfield. The two nearest defenders chase it for {sig}s. Every pizza in the same half lures one fewer. Mount Gravy is never hungry.' },
    aw:{ name:'Extra Cheese', desc:'The pizza lands sticky: the chasers stay slowed for 2 more seconds, and Pete gets a +20% speed burst.' },
    sig:{ label:'Chase time (s)', vals:[1.6,1.8,2,2.2,2.4,2.9] } },
 
@@ -90,7 +90,7 @@ const CHARS = [
    quote:'Freeze! ...Who\'s a good boy? You are.',
    lines:["Freeze! ...Who's a good boy?","Biscuit is not a deputy. Biscuit is a PARTNER.","Ticket's in the mail."],
    ab:{ name:'Good Boy, Fetch!', kind:'live', icon:'paw', cd:3,
-        desc:'Defense: send Biscuit after the ball carrier. He latches on and slows the runner 45% for {sig}s.' },
+        desc:'Defense (1 Momentum, 3-play cooldown): send Biscuit after the ball carrier. He latches on and slows the runner 35% for {sig}s... unless he sees a SQUIRREL (15%).' },
    aw:{ name:'K-9 Unit', desc:'A second dog joins in and the runner can no longer juke while a dog is attached. Sirens included.' },
    sig:{ label:'Dog hold time (s)', vals:[2,2.3,2.6,2.9,3.3,4] } },
 
@@ -98,8 +98,8 @@ const CHARS = [
    bld:{ name:'Twirl Sisters\' Cheer Academy', res:'hype', label:"Twirl Academy" }, stats:{ spd:60, skl:60, pwr:46 },
    quote:'OMG. / SO. / Like, totally open.',
    lines:["OMG! / SO!","We finish each other's... / ...sentences!","Gimme a T! / Gimme a D!"],
-   ab:{ name:'Twin Threat', kind:'passive', icon:'twins',
-        desc:'On every pass play the twins split: BOTH run mirrored routes and BOTH are throwable. A third receiver, and the defense can\'t double them. Twin catch +{sig}%.' },
+   ab:{ name:'Twin Threat', kind:'pre', icon:'twins',
+        desc:'Arm before a pass (1 Momentum): the twins split and BOTH run mirrored routes, a third receiver. Twin catches +{sig}%. Pickleburg double-covers them.' },
    aw:{ name:'Switcheroo', desc:'After a catch, tap to swap places with the other twin in a puff of glitter. Defenders tackle the smoke. Once per play.' },
    sig:{ label:'Twin catch bonus (%)', vals:[10,14,18,22,26,34] } },
 
@@ -108,7 +108,7 @@ const CHARS = [
    quote:'Let\'s circle back on that. Synergy!',
    lines:["Let's circle back on that.","Synergy!","I'll put it in the quarterly report."],
    ab:{ name:'Group Project', kind:'live', icon:'lateral',
-        desc:'After ANY catch, tap a nearby teammate to lateral the ball. Hook-and-ladders are on. Each lateral gives a +{sig}% speed boost.' },
+        desc:'After a catch, tap a nearby teammate to lateral (2 a play). Each pitch gives +{sig}% speed, and risks a fumble: more with defenders near the ball.' },
    aw:{ name:'Delegate', desc:'Laterals can no longer be picked off, and the receiver gets 2.5s of Synergy Sprint.' },
    sig:{ label:'Lateral speed boost (%)', vals:[10,13,16,19,23,30] } },
 
@@ -117,16 +117,16 @@ const CHARS = [
    quote:'Not on MY watch, buddy.',
    lines:["Not on MY watch.","Stop. Look. Listen. Score.","Walk, don't run. Unless you're open."],
    ab:{ name:'Traffic Control', kind:'passive', icon:'route',
-        desc:'HOT ROUTES. After the snap, drag from any receiver to redraw his route live. He follows your finger. Up to {sig} redirect(s) per play.' },
+        desc:'HOT ROUTES. After the snap, drag from a receiver to redraw his route live. A whistle budget of {sig} redirects per game: spend them wisely.' },
    aw:{ name:'STOP!', desc:'A big red STOP paddle: defenders within 8 yards of the QB freeze solid for 1.4s. Once per drive.' },
-   sig:{ label:'Hot routes per play', vals:[1,1,2,2,3,4] } },
+   sig:{ label:'Hot routes per game', vals:[3,3,4,4,5,6] } },
 
  { id:'doc', name:'Doc Ignatius Tock', short:'Doc Tock', title:'The Clockmaker', pos:'DB', rar:3,
    bld:{ name:'Tock\'s Clock Tower', res:'hype', label:"Tock's Clock Tower" }, stats:{ spd:52, skl:60, pwr:52 },
    quote:'As I was telling you... tomorrow.',
    lines:["As I was telling you... tomorrow.","Tick, tock, touchdown.","Time is a flat circle. Pass the gravy."],
    ab:{ name:'Rewind', kind:'live', icon:'rewind', cd:0,
-        desc:'ONCE PER GAME: after any play, rewind it. Down, distance and positions snap back and you replay the snap. Costs {sig}s of game clock.' },
+        desc:'ONCE PER GAME (2 Momentum): rewind the last play and replay the snap. Costs {sig}s of clock, and the defense remembers: call the same play again and they read it.' },
    aw:{ name:'Borrowed Time', desc:'Second Hand: tap for 2s of slow-motion. Everyone but your ball carrier and your controlled defender slows to 55%.' },
    sig:{ label:'Rewind clock cost (s)', vals:[10,8,6,4,2,0] } },
 
@@ -135,7 +135,7 @@ const CHARS = [
    quote:'I\'d like to thank... me.',
    lines:["I'd like to thank... me.","Pardon the interruption: I'm in charge.","Photo op! Everybody smile!"],
    ab:{ name:'Executive Order', kind:'live', icon:'gavel', cd:0,
-        desc:'ONCE PER HALF: sign a decree that rewrites the rules. Pick 1 of {sig} random Rule Cards: Fifth Down, Eminent Domain, Ref Appreciation Day, Filibuster, Tax Cut...' },
+        desc:'ONCE PER HALF, 3 Momentum: sign a decree that rewrites the rules. Pick 1 of {sig} random Rule Cards: Fifth Down, Eminent Domain, Ref Appreciation Day, Filibuster, Tax Cut...' },
    aw:{ name:'Landslide Election', desc:'Executive Order can be signed TWICE per half, and every decree comes with a shower of campaign confetti. (The crowd eats it up.)' },
    sig:{ label:'Rule Cards offered', vals:[3,3,3,4,4,5] } },
 ];
@@ -158,14 +158,14 @@ const RULE_CARDS = [
 
 /* ---------- rivals ---------- */
 const RIVALS = [
-  { id:'mudflap',  name:'Mudflap Meadows',      team:'Mudhens',      rating:38, col:['#8a5a34','#ffd95e'], pass:.45, blitz:.04, blurb:'More chickens than people. The people are chickens too.' },
-  { id:'cheddar',  name:'Port Cheddarton',      team:'Curds',        rating:44, col:['#ff9d2e','#fff3c4'], pass:.5,  blitz:.12, blurb:'Smells great, hits harder. Gouda luck.' },
-  { id:'tooting',  name:'Lower Upper Tooting',  team:'Tubas',        rating:50, col:['#c9a227','#2ea4a8'], pass:.7,  blitz:.1,  blurb:'Pass-happy marching band with a surprisingly deep bench.' },
-  { id:'sasquatch',name:'Sasquatch Falls',      team:'Squatches',    rating:57, col:['#2f6b3a','#efe4c4'], pass:.3,  blitz:.2,  blurb:'Nobody has ever seen their sideline. Only their linemen.' },
-  { id:'pickle',   name:'Pickleburg',           team:'Brine Kings',  rating:64, col:['#4fae3a','#d8ff6a'], pass:.55, blitz:.28, blurb:'In a pickle? That\'s their whole defense.' },
-  { id:'gravy',    name:'Mount Gravy',          team:'Gravy Train',  rating:72, col:['#b0743a','#fff0c8'], pass:.5,  blitz:.22, blurb:'Thick, rich, and impossible to tackle when it gets going.' },
-  { id:'soggy',    name:'Saint Soggy',          team:'Soggy Bottoms',rating:81, col:['#2b6fd0','#8fe6ff'], pass:.6,  blitz:.4,  blurb:'Always raining. Always blitzing. Always damp.' },
-  { id:'hoity',    name:'Hoity-Toity Hills',    team:'Gilded Snobs', rating:91, col:['#6a2fd0','#ffd23a'], pass:.6,  blitz:.3,  blurb:'They have a butler for every position. Even kicker.' },
+  { id:'mudflap',  name:'Mudflap Meadows',      team:'Mudhens',      rating:34, col:['#8a5a34','#ffd95e'], pass:.45, blitz:.04, blurb:'More chickens than people. The people are chickens too.' },
+  { id:'cheddar',  name:'Port Cheddarton',      team:'Curds',        rating:40, col:['#ff9d2e','#fff3c4'], pass:.5,  blitz:.12, blurb:'Smells great, hits harder. Gouda luck.' },
+  { id:'tooting',  name:'Lower Upper Tooting',  team:'Tubas',        rating:46, col:['#c9a227','#2ea4a8'], pass:.7,  blitz:.1,  blurb:'Pass-happy marching band with a surprisingly deep bench.' },
+  { id:'sasquatch',name:'Sasquatch Falls',      team:'Squatches',    rating:53, col:['#2f6b3a','#efe4c4'], pass:.3,  blitz:.2,  blurb:'Nobody has ever seen their sideline. Only their linemen.' },
+  { id:'pickle',   name:'Pickleburg',           team:'Brine Kings',  rating:60, col:['#4fae3a','#d8ff6a'], pass:.55, blitz:.28, blurb:'In a pickle? That\'s their whole defense.' },
+  { id:'gravy',    name:'Mount Gravy',          team:'Gravy Train',  rating:68, col:['#b0743a','#fff0c8'], pass:.5,  blitz:.22, blurb:'Thick, rich, and impossible to tackle when it gets going.' },
+  { id:'soggy',    name:'Saint Soggy',          team:'Soggy Bottoms',rating:77, col:['#2b6fd0','#8fe6ff'], pass:.6,  blitz:.4,  blurb:'Always raining. Always blitzing. Always damp.' },
+  { id:'hoity',    name:'Hoity-Toity Hills',    team:'Gilded Snobs', rating:87, col:['#6a2fd0','#ffd23a'], pass:.6,  blitz:.3,  blurb:'They have a butler for every position. Even kicker.' },
 ];
 
 RIVALS.forEach((r, i) => { r.season = 's1'; r.idx = i; r.tier = i; });
@@ -245,10 +245,10 @@ const SKIN_PRICE = [90,120,160,220,300];
 
 /* ---------- store catalog (mock checkout) ---------- */
 const NUGGET_BUNDLES = [
-  { id:'n1', n:'Pocketful',  nug:100,  usd:0.99,  tag:'' },
-  { id:'n2', n:'Gift Bag',   nug:550,  usd:4.99,  tag:'+10%' },
-  { id:'n3', n:'Bucket',     nug:1200, usd:9.99,  tag:'+20%' },
-  { id:'n4', n:'Barrel',     nug:6500, usd:49.99, tag:'BEST VALUE' },
+  { id:'n1', n:'Paper Boat',  nug:100,  usd:0.99,  tag:'' },
+  { id:'n2', n:'Snack Box',  nug:550,  usd:4.99,  tag:'+10%' },
+  { id:'n3', n:'Family Bucket',  nug:1200, usd:9.99,  tag:'+20%' },
+  { id:'n4', n:'Golden Barrel',  nug:6500, usd:49.99, tag:'BEST VALUE' },
 ];
 const MISSIONS = [
   { id:'play',    t:'Play 2 Game Days',          n:2, ev:'game',    nug:10 },
@@ -277,3 +277,85 @@ function sigText(ch, lvl){
   const s = ch.sig, v = s.vals[lvl];
   return ch.ab.desc.replace(/\{sig\}/g, s.fmt ? s.fmt(v) : v);
 }
+
+/* ===================== v3: the deeper field ===================== */
+/* Momentum: a team meter (0..5 pips). Big plays fill it, mistakes drain it, and every ability spends it.
+   cost = Momentum pips, cd = plays of cooldown, risk = what can go wrong, counter = how rivals answer it. */
+const MOMENTUM = { start:2, max:5, gain:{ first:1, big:1, td:2, sack:1, takeaway:1, stop:1 }, loss:{ turnover:2, sacked:1 } };
+const AB3 = {
+  biff:   { mo:1, cd:2, risk:'12% FUMBLE on the shrug, then sits out 2 plays', counter:'Gravy Train and Squatches gang-tackle' },
+  dottie: { mo:0, charges:[2,2,2,2,3,3], risk:'Only on field goals; no charges left = a normal kick', counter:'Wind and Saint Soggy rain shrink it' },
+  gus:    { mo:1, cd:3, risk:'The puddle slips YOUR defenders too', counter:'Gravy Train runners hop it half the time' },
+  gerald: { mo:0, risk:'After every sack he apologizes and sits out the next defensive play', counter:'Quick passes and screens beat him' },
+  terry:  { mo:0, risk:'The Red String only broadcasts for a few seconds after the snap', counter:'Tooting tubas and Barn Owls jam the signal (half as long)' },
+  pete:   { mo:1, cd:3, risk:'Each pizza in the same half lures one fewer defender', counter:'Mount Gravy is never hungry' },
+  dale:   { mo:1, cd:3, risk:'15% SQUIRREL!: Biscuit runs off', counter:'' },
+  twins:  { mo:1, risk:'The twin split costs 1 Momentum each pass play', counter:'Pickleburg double-covers your best twin' },
+  timmy:  { mo:0, risk:'Max 2 laterals a play (3 awakened); every pitch risks a fumble, more with defenders near', counter:'' },
+  wanda:  { mo:0, charges:[3,3,4,4,5,6], stopMo:2, risk:'Hot routes come from a game-long whistle budget', counter:'Hoity-Toity butlers mirror a redrawn route' },
+  doc:    { mo:2, slowMo:1, risk:'After a rewind the defense remembers: call the same play again and they read it', counter:'' },
+  mayor:  { mo:3, risk:'Costs 3 Momentum: decrees need a hot streak', counter:'' },
+  tilly:  { mo:1, cd:2, risk:'After 2 honks the rival puts in earplugs: half the flinch', counter:'Earplugs' },
+  nancy:  { mo:1, cd:3, risk:'Range 9 yd; a juking carrier can dodge the syringe', counter:'' },
+  boo:    { mo:0, risk:'A ghost throw sails through; tired ghosts flicker faster', counter:'Eternal Noon sun: 15% less solid' },
+  count:  { mo:2, risk:'In daylight 25% SUNBURN: the bat only gets halfway', counter:'Eternal Noon: 50% sunburn' },
+};
+/* the playbook (offense) and the defensive calls. EDGE[play][call]: + = the offense out-guessed the defense */
+const PLAYS = [
+  { id:'quick',  n:'QUICK SLANT', sub:'Short & safe', ic:'lateral', cls:'' },
+  { id:'deep',   n:'DEEP POST',   sub:'Boom or bust', ic:'route', cls:'red' },
+  { id:'run',    n:'HB DIVE',     sub:'Hand off, steer', ic:'juke', cls:'green' },
+  { id:'screen', n:'SCREEN',      sub:'Burns the blitz', ic:'football', cls:'blue' },
+  { id:'pa',     n:'PLAY ACTION', sub:'Fake it, go deep', ic:'star', cls:'purple' },
+  { id:'option', n:'QB KEEPER',   sub:'QB runs it', ic:'dumbbell', cls:'yellow' },
+];
+const DCALLS = [
+  { id:'blitz', n:'BLITZ',     sub:'Send the house', ic:'dumbbell', cls:'red' },
+  { id:'bal',   n:'MAN',       sub:'Lock them up', ic:'paw', cls:'green' },
+  { id:'shell', n:'DEEP ZONE', sub:'Nothing deep', ic:'lock', cls:'blue' },
+  { id:'spy',   n:'QB SPY',    sub:'Mirror the QB', ic:'string', cls:'purple' },
+  { id:'goal',  n:'RUN STOP',  sub:'8 in the box', ic:'gavel', cls:'yellow' },
+];
+const EDGE = {
+  quick:  { blitz:.5,  bal:0,   shell:-.4, spy:.2,  goal:.3 },
+  deep:   { blitz:-.3, bal:.4,  shell:-.7, spy:.2,  goal:.6 },
+  run:    { blitz:-.5, bal:0,   shell:.5,  spy:-.2, goal:-.7 },
+  screen: { blitz:.8,  bal:-.1, shell:-.2, spy:-.6, goal:.1 },
+  pa:     { blitz:-.6, bal:.2,  shell:-.3, spy:.3,  goal:.8 },
+  option: { blitz:.3,  bal:.5,  shell:0,   spy:-.8, goal:-.3 },
+};
+const RUNISH = { run:1, option:1, pa:1 };
+/* rival-specific tactics (shown in the scouting report, used by the engine) and their captains */
+const TACTICS = {
+  chicken:  { n:'Headless Chickens', d:'Chaos pursuit: their defenders flap around and react late.' },
+  wall:     { n:'The Cheese Wall', d:'Inside your 25 they stack the box. Their line holds blocks longer near the goal.' },
+  brass:    { n:'The Brass Section', d:'Tubas drown out the play: half your pre-snap reads are noise, and Terry\'s Red String is jammed.' },
+  bigfoot:  { n:'Bigfoot Blitz', d:'They blitz twice as often with huge, fast rushers, but their DBs are slow: go deep.' },
+  pickle:   { n:'In a Pickle', d:'Your best receiver gets double-covered on every pass.' },
+  gravy:    { n:'Gravy Slide', d:'Slippery runners break more tackles and hop your puddles. Pizza does not tempt them.' },
+  rain:     { n:'Always Raining', d:'A soaked field: everyone skids. They blitz constantly.' },
+  butler:   { n:'Butler Service', d:'They study you: whatever you call most often, they are ready for. Disguise heavy. Mix it up.' },
+  sleep:    { n:'Sleepwalking', d:'Random players doze off mid-play. Both teams.' },
+  forklift: { n:'Forklift Line', d:'Their linemen hold blocks forever.' },
+  owls:     { n:'Who? Who?', d:'Owls see everything: one play in four they have read your call.' },
+  lowgrav:  { n:'Moon Gravity', d:'Passes hang in the air. Great for deep shots, great for interceptions.' },
+  overtime: { n:'Time-and-a-Half', d:'They get faster and blitz more in the 4th quarter.' },
+  rocket:   { n:'Rocket Launch', d:'They throw deep. A lot.' },
+  sunlight: { n:'Eternal Noon', d:'Blinding sun: the Count may sunburn, Boo is less solid, they disguise everything.' },
+};
+const RIVAL3 = {
+  mudflap:{ tac:'chicken', cap:'Mayor Cluckworth', disg:.1 }, cheddar:{ tac:'wall', cap:'Brie Gouda-Hart', disg:.15 }, tooting:{ tac:'brass', cap:'Bandleader Oompah', disg:.2 },
+  sasquatch:{ tac:'bigfoot', cap:'Big Doug', disg:.2 }, pickle:{ tac:'pickle', cap:'King Dill III', disg:.25 }, gravy:{ tac:'gravy', cap:'Engineer Ladleton', disg:.25 },
+  soggy:{ tac:'rain', cap:'Captain Drizzle', disg:.3 }, hoity:{ tac:'butler', cap:'Lord Percival Hoity', disg:.35 },
+  snooze:{ tac:'sleep', cap:'Sleepy Sue', disg:.2 }, nocturne:{ tac:'forklift', cap:'Forklift Frank', disg:.25 }, hooten:{ tac:'owls', cap:'Professor Hoots', disg:.3 },
+  moonpie:{ tac:'lowgrav', cap:'Lunar Larry', disg:.3 }, shifting:{ tac:'overtime', cap:'Foreman Grimsby', disg:.35 }, coffin:{ tac:'rocket', cap:'Rocket Ghoul Rita', disg:.35 }, noon:{ tac:'sunlight', cap:'Mayor Sunny Dayz', disg:.35 },
+};
+function applyRival3(list){ list.forEach(r => { const x = RIVAL3[r.id]; if(x){ r.tactic = x.tac; r.capName = x.cap; r.capId = 'cap_' + r.id; r.disguise = x.disg; } }); }
+applyRival3(RIVALS);
+/* v3 town events: real consequences, tuned so a ~100-day average player feels them but the economy does not shift (see tools/pace.js) */
+const TOWN_EV = {
+  firstH:20, gapH:[26, 50],
+  storm:    { hours:3, autoFixH:2, repair:350, debris:140, n:'Thunderstorm', icon:'⛈️', blurb:'Lightning knocked buildings offline and left debris everywhere.' },
+  raid:     { hours:8, autoCleanH:4, scrubs:3, cocky:4, n:'Rival Raid', icon:'🧻', blurb:'A rival town TP\'d your buildings. Beat them in a Game Day while the raid is on to clean up and take their war chest.' },
+  festival: { hours:4, boost:1.5, nug:5, n:'Founders\' Festival', icon:'🎪', blurb:'Every building makes x1.5, three gift stalls, and +1 Momentum to start your next Game Day.' },
+};

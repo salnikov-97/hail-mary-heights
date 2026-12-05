@@ -8,7 +8,7 @@ const S2_CAST = [
     quote:'Eighteen wheels, zero chill. Move it or lose it, sugar.',
     lines:["Breaker one-nine, we got a touchdown!","Coffee's free. Conversation isn't.","Honk if you love the Heights!"],
     ab:{ name:'Air Horn', kind:'pre', icon:'horn', cd:2,
-         desc:'Arm before the snap. HONK! Every defensive lineman and linebacker flinches for {sig}s: free time for the QB, a hole for the runner. Recharges for 2 plays.' },
+         desc:'Arm before the snap. HONK! 1 Momentum. Every defensive lineman and linebacker flinches for {sig}s. Recharges for 2 plays. After 2 honks the rival wears earplugs (half the flinch).' },
     aw:{ name:'Convoy', desc:'The horn is so loud the safeties flinch too (half as long), and Tilly rolls with +15% speed for the whole play.' },
     sig:{ label:'Flinch time (s)', vals:[.6,.7,.8,.9,1.0,1.3] } },
 
@@ -17,7 +17,7 @@ const S2_CAST = [
     quote:"This won't hurt a bit. You won't be awake to check.",
     lines:["Visiting hours are over, sweetie.","Take two naps and call me in the morning.","Clear! ...No wait, that was a tackle."],
     ab:{ name:'Lullaby Shot', kind:'live', icon:'syringe', cd:3,
-         desc:'Defense: tap to jab the ball carrier with a very large syringe. A heartbeat later he is DROWSY, then fast asleep for {sig}s. Free tackle.' },
+         desc:'Defense (1 Momentum, 3-play cooldown, 9-yard range): jab the carrier with a very large syringe. He goes DROWSY, then sleeps for {sig}s. A juke in flight dodges it.' },
     aw:{ name:'Visiting Hours', desc:'A sleeping runner snores out a lullaby cloud: every offensive player near him slows to a sleepy shuffle for 2.5s.' },
     sig:{ label:'Sleep time (s)', vals:[1.4,1.7,2.0,2.3,2.6,3.2] } },
 
@@ -28,14 +28,14 @@ const S2_CAST = [
     ab:{ name:'Spectral Timing', kind:'passive', icon:'ghost',
          desc:'No defender can cover a ghost: Boo is never intercepted or batted. But he flickers: SOLID {sig}% of the time, GHOST the rest. Throw while he is solid (bright ring) for a sure catch. Throw while he is a ghost and the ball sails right through.' },
     aw:{ name:'Poltergeist', desc:'After a catch Boo stays faded for 1.6s: the first tackler phases straight through him. Spooky yards after the catch.' },
-    sig:{ label:'Time solid (%)', vals:[45,50,55,60,67,75] } },
+    sig:{ label:'Time solid (%)', vals:[40,45,50,55,60,68] } },
 
   { id:'count', name:'Count Valdemar Von Tally', short:'The Count', title:'The Vampire Accountant', pos:'K', rar:3, season:'s2',
     bld:{ name:'Von Tally Tax Crypt & Accounting', res:'bucks', label:"Tax Crypt" }, stats:{ spd:40, skl:64, pwr:64 },
     quote:'I vant to... itemize your deductions.',
     lines:["I vant to itemize your deductions.","Blood is thicker than water. Also tax-deductible.","The ledger never sleeps. Neither do I."],
     ab:{ name:'Bat Trick', kind:'special', icon:'bat',
-         desc:'4TH DOWN, a third option: the Count turns into a bat, snatches the ball and flaps {sig} yards upfield, untouchable. A sure first down whenever you need {sig} or less. Once per half. Never punt again.' },
+         desc:'4TH DOWN, once per half, 2 Momentum: the Count turns into a bat and flaps {sig} yards upfield, untouchable. At night it is a sure thing. In daylight he may SUNBURN (25%) and only get halfway.' },
     aw:{ name:'Compound Interest', desc:'Every field goal is worth +1 more than your last one this game (3, 4, 5, 6). Interest compounds. So does the crowd.' },
     sig:{ label:'Bat Trick distance (yd)', vals:[12,14,16,18,21,25] } },
 ];
@@ -44,15 +44,16 @@ registerChars(S2_CAST);
 
 /* ---------- Season 2 rival-town ladder ---------- */
 const S2_RIVALS = [
-  { id:'snooze',  name:'Snooze Junction',       team:'Sleepwalkers', rating:62,  col:['#5a6fb0','#cfd8ff'], pass:.45, blitz:.05, blurb:'A whole town of sleepwalkers. They tackle with their eyes closed.' },
-  { id:'nocturne',name:'Port Nocturne',         team:'Night Crawlers',rating:70, col:['#2a4f6a','#7ad0ff'], pass:.5,  blitz:.14, blurb:'Dockworkers who only clock in after midnight. Very large forklifts.' },
-  { id:'hooten',  name:'Hootenholler',          team:'Barn Owls',    rating:78,  col:['#8a6a3a','#ffe9a8'], pass:.72, blitz:.1,  blurb:'Pass-happy and head-turning. Who? Who? You, apparently.' },
-  { id:'moonpie', name:'Moonpie Mesa',          team:'Lunar Lunches',rating:86,  col:['#a79de0','#4a3aa8'], pass:.4,  blitz:.3,  blurb:'Built entirely of snack cake. Surprisingly dense.' },
-  { id:'shifting',name:'Graveyard Shiftington', team:'Overtimers',   rating:95,  col:['#3a3a4a','#9aff9a'], pass:.55, blitz:.38, blurb:'Clock in at midnight, clock out never. Blitzes at time-and-a-half.' },
-  { id:'coffin',  name:'Cape Coffinaveral',     team:'Rocket Ghouls',rating:104,  col:['#6a2a5a','#ff9a4a'], pass:.62, blitz:.3,  blurb:'They launch at midnight and land wherever. Mostly on you.' },
-  { id:'noon',    name:'Eternal Noon',          team:'Sunbeams',     rating:112, col:['#ffcf2a','#fff6c8'], pass:.6,  blitz:.35, blurb:'Always lunchtime. They find your naps personally offensive.' },
+  { id:'snooze',  name:'Snooze Junction',       team:'Sleepwalkers', rating:58,  col:['#5a6fb0','#cfd8ff'], pass:.45, blitz:.05, blurb:'A whole town of sleepwalkers. They tackle with their eyes closed.' },
+  { id:'nocturne',name:'Port Nocturne',         team:'Night Crawlers',rating:66, col:['#2a4f6a','#7ad0ff'], pass:.5,  blitz:.14, blurb:'Dockworkers who only clock in after midnight. Very large forklifts.' },
+  { id:'hooten',  name:'Hootenholler',          team:'Barn Owls',    rating:74,  col:['#8a6a3a','#ffe9a8'], pass:.72, blitz:.1,  blurb:'Pass-happy and head-turning. Who? Who? You, apparently.' },
+  { id:'moonpie', name:'Moonpie Mesa',          team:'Lunar Lunches',rating:82,  col:['#a79de0','#4a3aa8'], pass:.4,  blitz:.3,  blurb:'Built entirely of snack cake. Surprisingly dense.' },
+  { id:'shifting',name:'Graveyard Shiftington', team:'Overtimers',   rating:91,  col:['#3a3a4a','#9aff9a'], pass:.55, blitz:.38, blurb:'Clock in at midnight, clock out never. Blitzes at time-and-a-half.' },
+  { id:'coffin',  name:'Cape Coffinaveral',     team:'Rocket Ghouls',rating:100,  col:['#6a2a5a','#ff9a4a'], pass:.62, blitz:.3,  blurb:'They launch at midnight and land wherever. Mostly on you.' },
+  { id:'noon',    name:'Eternal Noon',          team:'Sunbeams',     rating:108, col:['#ffcf2a','#fff6c8'], pass:.6,  blitz:.35, blurb:'Always lunchtime. They find your naps personally offensive.' },
 ];
 S2_RIVALS.forEach((r, i) => { r.season = 's2'; r.idx = i; r.tier = i + 3; r.nugMul = .6; });
+if(typeof applyRival3 === 'function') applyRival3(S2_RIVALS);
 
 const S2_STORY = {
   title:'The Night Shift',

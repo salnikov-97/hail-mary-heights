@@ -17,10 +17,13 @@ const SECS = +process.argv[2] || 120, seed = +process.argv[3] || 1;
       else await ev(() => { const b = document.querySelector('#mdone'); b && b.click(); });
       if(rnd() < .02) await ev(() => { HMH.FB.G && (HMH.FB.G.timers = [], HMH.FB.dbg.endMatch(true)); });
       await wait(120 + rnd() * 250); continue; }
+    if(await ev(() => !!document.getElementById('cine'))){ if(rnd() < .15) await ev(() => { const b = document.querySelector('.cn-skip'); b && b.click(); }); else await page.touchscreen.tap(60 + rnd()*270, 300 + rnd()*300).catch(() => {}); await wait(150 + rnd()*400); continue; }
+    if(rnd() < .03) await ev(k => { HMH.Save.tevStart(['storm','raid','festival'][k], { force:true }); HMH.UI.renderTown(); }, Math.floor(rnd()*3)).catch(() => {});
+    if(rnd() < .02) await ev(() => HMH.Town.setEdit(!HMH.Town.edit)).catch(() => {});
     const r = await ev(([x, y]) => {
-      const els = [...document.querySelectorAll('.screen.on [data-a], #modals [data-a], #hud [data-a], #nav [data-a], #kick [data-a]')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      const els = [...document.querySelectorAll('.screen.on [data-a], #modals [data-a], #hud [data-a], #nav [data-a], #kick [data-a], #town [data-tact]')].filter(e => e.dataset.tact !== 'reset').filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
       if(!els.length) return null; const PRI = ['confirmbuy','packopen','kick','evkick','stab','seasonpage','chapter','storynext','story','evclaim','claim','login','rankup','levelup','awaken','sig','speed','buyreal','nav','buynug','packbuy','storeskin','rival','themetoggle','calendar','prevmonth','startlineup','autolineup','char','slot','setslot','missions','settings','toggle','odds','goteam','stadiumup','stadium','bld','bubble','jobs','skin','cheat','seasongo','goevent'];
-      const pri = els.filter(e => PRI.includes(e.dataset.a)); const pool = pri.length && Math.random() < .85 ? pri : els; const pick = pool[Math.floor(Math.random() * pool.length)]; const a = pick.dataset.a; if(['reset','fbforfeit'].includes(a)) return a + '(skipped)';
+      const pri = els.filter(e => PRI.includes(e.dataset.a)); const pool = pri.length && Math.random() < .85 ? pri : els; const pick = pool[Math.floor(Math.random() * pool.length)]; const a = pick.dataset.a || ('t-' + pick.dataset.tact); if(['reset','fbforfeit'].includes(a)) return a + '(skipped)';
       if(a === 'cheat' && pick.dataset.id === 'realtime') return 'skip'; pick.click(); return a + ':' + (pick.dataset.id || ''); }, [rnd(), rnd()]);
     if(r) seen[r.split(':')[0]] = (seen[r.split(':')[0]] || 0) + 1;
     if(rnd() < .08) await ev(() => HMH.UI.closeAll());

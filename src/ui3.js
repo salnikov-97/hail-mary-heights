@@ -26,7 +26,7 @@ const UI3 = (() => {
       const lock = !Save.unlocked(rv), st = Save.stars(rv.id), rw = rivalReward(rv);
       const rp = rv.rating * 10, ratio = tp / rp, diff = ratio > 1.2 ? ['Easy','#2fb85a'] : ratio > .95 ? ['Fair','#e0a010'] : ratio > .75 ? ['Hard','#e06020'] : ['Brutal','#c0203a'];
       h += `<div class="rv ${lock ? 'lk' : ''} ${selOf() === rv ? 'sel' : ''}" data-a="rival" data-id="${rv.id}" data-rid="${rv.id}" data-i="${rv.idx}"><img class="bd" src="${Art.badge(rv)}"><div class="grow"><h4>${i + 1}. ${rv.name}</h4><div class="mut" style="font-size:11.5px;line-height:1.2">${lock ? 'Locked: beat ' + se.rivals[i - 1].name : rv.blurb}</div>
-        <div class="row" style="margin-top:3px"><div class="stars">${[1,2,3].map(n => ic(n <= st ? 'star' : 'starOff')).join('')}</div><span class="tag" style="background:${diff[1]}">${diff[0]} · ${rp}</span><span class="mut" style="margin-left:auto;display:flex;gap:4px;align-items:center">${ic('bucks',16)}${fmtN(rw.bucks)}${ic('gear' + (rw.gear[0][0] + 1), 16)}</span></div></div>${lock ? `<div>${ic('lock', 28)}</div>` : ''}</div>`;
+        <div class="row" style="margin-top:3px"><div class="stars">${[1,2,3].map(n => ic(n <= st ? 'star' : 'starOff')).join('')}</div><span class="tag" style="background:${diff[1]}">${diff[0]} · ${rp}</span><span class="mut" style="margin-left:auto;display:flex;gap:4px;align-items:center">${ic('bucks',16)}${fmtN(rw.bucks)}${ic('gear' + (rw.gear[0][0] + 1), 16)}</span></div>${rv.tactic ? `<div class="rvtac">⚑ ${TACTICS[rv.tactic].n}${Save.rivalBoost(rv.id) ? ' · <b style="color:#e0304f">RAIDING YOU (+' + Save.rivalBoost(rv.id) + ')</b>' : ''}</div>` : ''}</div>${lock ? `<div>${ic('lock', 28)}</div>` : `<button class="dosb" data-a="dossier" data-id="${rv.id}">📁</button>`}</div>`;
     });
     return h;
   }
@@ -82,14 +82,24 @@ const UI3 = (() => {
   /* ---------- story reader ---------- */
   function openStory(sid){
     const se = SEASON[sid], st = se.story; let h = `<div class="stitle">${st.title}</div><div class="sub" style="color:#7a6a8a">${se.n}: read a new chapter every time you beat a rival town for the first time.</div>`;
+    if(sid === 's1') h += `<div class="chrow open board" data-a="board"><span class="n">🧵</span><div class="grow"><b>Terry's Board</b><small>${cluesFound()} of ${CLUES.length} clues about the Great Goose Incident</small></div><span class="tag" style="background:#e0302a">OPEN</span></div>`;
     h += `<div class="chrow open" data-a="chapter" data-id="${sid}|-1"><span class="n">★</span><div class="grow"><b>Prologue</b><small>How it starts</small></div><span class="tag" style="background:#3a86e8">READ</span></div>`;
     h += st.chapters.map((c, i) => { const open = Save.chapterOpen(sid, c), read = Save.chapterRead(sid, i); return `<div class="chrow ${open ? 'open' : 'lk'}" data-a="${open ? 'chapter' : 'noop'}" data-id="${sid}|${i}"><span class="n">${i + 1}</span><div class="grow"><b>${open ? c.t : '???'}</b><small>${open ? (read ? 'Read' : `New! +${c.nug} Nuggets`) : 'Beat ' + se.rivals[c.rv].name}</small></div>${open ? `<span class="tag" style="background:${read ? '#5a4a86' : '#e0781a'}">${read ? 'REREAD' : 'NEW'}</span>` : ic('lock', 24)}</div>`; }).join('');
     UI.modal(h);
   }
   function playChapter(sid, i){
-    const st = SEASON[sid].story, lines = i < 0 ? st.intro : st.chapters[i].lines, title = i < 0 ? 'Prologue' : `Chapter ${i + 1}: ${st.chapters[i].t}`;
-    reader = { sid, i, lines, k:0, title };
-    UI.closeAll(); const m = UI.modal('<div id="reader"></div>', { center:true, sticky:true, noX:true }); drawReader(); return m;
+    const st = SEASON[sid].story, title = i < 0 ? 'Prologue' : `Chapter ${i + 1}: ${st.chapters[i].t}`;
+    const first = i < 0 ? !(Save.s.story[sid] && Save.s.story[sid].intro) : !Save.chapterRead(sid, i);
+    UI.closeAll(); reader = { sid, i };
+    const beats = sceneFor(sid, i); const head = i < 0 ? [] : [['title', `CHAPTER ${i + 1}`, st.chapters[i].t]];
+    return Cinema.play(head.concat(beats.filter((b, k) => !(k === 0 && b[0] === 'title' && i >= 0 && sid !== 's1' && sid !== 's2')))).then(r => {
+      reader = null;
+      if(i >= 0){ const rr = Save.readChapter(sid, i); if(rr.first && rr.nug){ UI.toast(`Chapter read: +${rr.nug} Nuggets`, 'gold', 'nuggets'); Snd.play('coin'); } UI.updateHUD(); } else Save.readIntro(sid);
+      if(first && r && r.after && Save.tevStart(r.after.type, { force:true, rv:r.after.rv })) UI.toast(`Meanwhile, back in town: ${TOWN_EV[r.after.type].icon} ${r.after.type === 'raid' ? 'a RAID!' : TOWN_EV[r.after.type].n + '!'}`, r.after.type === 'festival' ? 'gold' : 'bad');
+      const nl = i >= 0 ? Object.entries(LORE).filter(([c, L]) => L.some(([k]) => k === loreKey(sid, i))).map(([c]) => CH[c].short) : [];
+      if(first && nl.length) setTimeout(() => UI.toast(`📼 New backstory: ${nl.join(', ')}`, 'gold'), 900);
+      if(UI.cur === 'play') UI2.renderPlay(); if(UI.cur === 'town') UI.renderTown(); openStory(sid);
+    });
   }
   function drawReader(){
     const R = reader, host = $('#reader'); if(!host || !R) return; const [who, text] = R.lines[R.k], ch = CH[who], last = R.k >= R.lines.length - 1;
@@ -144,6 +154,8 @@ const UI3 = (() => {
       case 'story': openStory(id); break;
       case 'chapter': { const [sid, i] = id.split('|'); playChapter(sid, +i); break; }
       case 'storynext': nextStory(); break;
+      case 'board': Cinema.boardModal(cluesFound()); break;
+      case 'dossier': openDossier(id); break;
       case 'evclaim': { const i = +id; if(Save.evtClaim(i)){ Snd.play('coin'); const tr = EVENT_TRACK[i]; UI.toast(`Event reward: ${tr.t}`, 'gold', 'star'); if(tr.decor) UI.toast(`${Save.evCur().decor} is now in your town!`, 'gold', 'town'); UI.updateHUD(); UI2.renderPlay(); } break; }
       case 'calendar': openCalendar(); break;
       case 'prevmonth': Save.previewMonth(+id); UI.closeAll(); eventToast(); UI.toast(`Game clock: ${new Date(Save.now()).toDateString()}`, 'gold', 'clock'); UI.updateHUD(); UI.renderTown(); UI2.renderPlay(); break;
@@ -151,5 +163,12 @@ const UI3 = (() => {
       case 'noop': Snd.play('tap'); break;
     }
   }
-  return { eventToast, tab:curTab, setTab, tabsHTML, seasonHTML, eventHTML, storeSeasons, openSeasonPage, openStory, openCalendar, seasoning, masteryPanel, townFX, townChrome, onClick, playChapter };
+  function openDossier(id){
+    const rv = RIVAL_BY_ID[id], D = DOSSIER[id] || [], st = Save.stars(id), got = [Save.unlocked(rv), Save.beaten(id), st >= 3];
+    const T = rv.tactic && TACTICS[rv.tactic], cap = rv.capId && Rig.has(rv.capId);
+    let h = `<div class="dos" style="--c:${rv.col[0]};--c2:${rv.col[1]}"><div class="dos-cap">${cap ? Rig.svg(rv.capId, { cls:'idle' }) : `<img src="${Art.badge(rv)}">`}</div><div class="grow"><small>TOWN DOSSIER</small><b>${rv.name}</b><i>${rv.team} · captain ${rv.capName || '?'}</i>${T ? `<div class="dos-tac">⚑ ${T.n}</div><p>${T.d}</p>` : ''}</div></div>`;
+    h += D.map((t, i) => `<div class="panel dos-e ${got[i] ? '' : 'lk'}"><b class="lil">${['📂 File 1 · first meeting','📂 File 2 · beat them','📂 File 3 · three stars'][i]}</b><div class="mut">${got[i] ? t : ['Unlock this town to read.','Beat ' + rv.name + ' to read.','Three-star ' + rv.name + ' to read.'][i]}</div></div>`).join('');
+    UI.modal(h, { full:true });
+  }
+  return { openDossier, eventToast, tab:curTab, setTab, tabsHTML, seasonHTML, eventHTML, storeSeasons, openSeasonPage, openStory, openCalendar, seasoning, masteryPanel, townFX, townChrome, onClick, playChapter };
 })();

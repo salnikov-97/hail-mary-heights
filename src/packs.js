@@ -21,8 +21,10 @@ const Packs = (() => {
     cv = $('#pc'); cv.width = W*DPR; cv.height = H*DPR; g = cv.getContext('2d'); g.setTransform(DPR,0,0,DPR,0,0);
     S().pending = res; Save.save();
     const skin = S().chars[res.cid].skin;
-    imgFull = await Art.img(Art.char(res.cid, skin));
-    imgSil = document.createElement('canvas'); imgSil.width = imgFull.naturalWidth || 400; imgSil.height = imgFull.naturalHeight || 580;
+    /* v3: the hand-built rig SVG is rasterised ONCE to a bitmap (drawing a complex SVG image every frame is slow and can crash the GPU process) */
+    const im0 = await Art.img(Art.char(res.cid, skin)), ar = (im0.naturalWidth || 200)/(im0.naturalHeight || 280);
+    imgFull = document.createElement('canvas'); imgFull.height = 840; imgFull.width = Math.round(840*ar); imgFull.getContext('2d').drawImage(im0, 0, 0, imgFull.width, imgFull.height); imgFull.naturalWidth = imgFull.width; imgFull.naturalHeight = imgFull.height;
+    imgSil = document.createElement('canvas'); imgSil.width = imgFull.width; imgSil.height = imgFull.height;
     const sg = imgSil.getContext('2d'); sg.drawImage(imgFull, 0, 0, imgSil.width, imgSil.height); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#05030a'; sg.fillRect(0, 0, imgSil.width, imgSil.height);
     tier0 = PACKS[res.type] ? PACKS[res.type].min : 0; tier0 = Math.min(tier0, ch.rar);
     tier = tier0; seq = buildSeq(ch.rar, tier0); step = 0; taps = 0; cracks = 0; squash = 0; busy = 0; shakeMag = 0; particles = []; rings = []; flashes = []; hintI = 0; tierFlash = 0; rot = -.35; skipOk = false;

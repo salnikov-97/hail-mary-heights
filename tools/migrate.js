@@ -23,7 +23,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   /* 2. load it in the new build */
   const n = await mk(NEW, `localStorage.setItem('hmh_save_v1', ${JSON.stringify(saveJson)});`);
   const r = await n.page.evaluate(() => { const S = HMH.S(), { Save } = HMH; const rv = {}; rv.v = S.v; rv.ver = S.ver; rv.prac = S.prac; rv.owned = S.seasons.owned; rv.plots = S.plots.length; rv.chars = Object.keys(S.chars).length; rv.vd = Object.fromEntries(Object.keys(S.chars).map(i => [i, Save.vd(i)])); rv.inv = S.packs.inv; rv.res = S.res; rv.jobs = S.jobs.length; rv.keys = Object.keys(S); rv.theme = S.theme; rv.cs = Object.fromEntries(Object.entries(S.chars).map(([k, c]) => [k, [c.lvl, c.rank, c.awk, c.sig, c.copies, c.skins.length, c.vd0 !== undefined]])); return rv; });
-  ok(r.v === 2, 'save version bumped to 2 (was ' + old.v + ')');
+  ok(r.v === 3, 'save version bumped to 3 (was ' + old.v + ')');
   ok(r.chars === Object.keys(old.chars).length, 'all ' + r.chars + ' characters survived');
   ok(Object.entries(old.chars).every(([k, c]) => { const q = r.cs[k]; return q[0] === c.lvl && q[1] === c.rank && q[2] === c.awk && q[3] === c.sig && q[4] === c.copies && q[5] === c.skins.length && q[6]; }), 'level / rank / awaken / signature / copies / skins unchanged');
   ok(r.jobs === old.jobs.length, 'running crew jobs kept (' + r.jobs + ')');
@@ -53,6 +53,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const same = await m2.page.evaluate(() => { const S = HMH.S(); return [S.v, Object.keys(S.chars).length, S.plots.length, S.prac.total, JSON.stringify(S.seasons)].join('|'); });
   const d2 = JSON.parse(j2); ok(same === [d2.v, Object.keys(d2.chars).length, d2.plots.length, d2.prac.total, JSON.stringify(d2.seasons)].join('|') && m2.errs.length === 0, 'reloading the migrated save is stable (idempotent)');
   /* 5. a fresh install and an empty/corrupt save */
-  const f = await mk(NEW, `localStorage.setItem('hmh_save_v1', '{not json');`); ok(await f.page.evaluate(() => HMH.S().v === 2 && Object.keys(HMH.S().chars).length === 4), 'a corrupt save falls back to a clean new game');
+  const f = await mk(NEW, `localStorage.setItem('hmh_save_v1', '{not json');`); ok(await f.page.evaluate(() => HMH.S().v === 3 && Object.keys(HMH.S().chars).length === 4), 'a corrupt save falls back to a clean new game');
   await b.close(); console.log(fails ? fails + ' FAILED' : 'ALL MIGRATION CHECKS PASSED'); process.exit(fails ? 1 : 0);
 })();

@@ -25,9 +25,9 @@ const Save = (() => {
 
   function fresh(){
     const t = Date.now();
-    const o = { v:2, off:0, hw:0, res:{ ...ECON.start, gear:undefined }, gear:ECON.start.gear.slice(), stadium:{ lvl:1 }, chars:{}, plots:Array(PLOT_COUNT).fill(null),
+    const o = { v:3, town:{ v:1, pos:{}, deco:null }, tev:{ cur:null, next:0, n:0, log:[], last:'' }, off:0, hw:0, res:{ ...ECON.start, gear:undefined }, gear:ECON.start.gear.slice(), stadium:{ lvl:1 }, chars:{}, plots:Array(PLOT_COUNT).fill(null),
       lineup:{}, jobs:[], crewBonus:0, packs:{ inv:{ bench:0, game:1, prime:0 }, free:{ n:0, ts:t + ECON.freePackEveryMin*60000 }, pity:{ game:{e:0,l:0,m:0}, prime:{l:0,m:0} }, total:0, force:null, winMeter:0, history:[] },
-      league:{}, daily:{ day:'', prog:{}, claimed:{} }, set:{ sfx:1, music:1, vib:1 }, stats:{ games:0, wins:0, packs:0, td:0, best:0 }, tut:0, tutForce:'terry', name:'Coach', seen:{}, purchased:{}, ver:2,
+      league:{}, daily:{ day:'', prog:{}, claimed:{} }, set:{ sfx:1, music:1, vib:1 }, stats:{ games:0, wins:0, packs:0, td:0, best:0 }, tut:0, tutForce:'terry', name:'Coach', seen:{}, purchased:{}, ver:3,
       prac:{ total:0, last:'' }, seasons:{ owned:{ s1:true } }, story:{}, events:{}, decor:{}, theme:'day', warp:0 };
     delete o.res.gear;
     STARTERS.forEach(id => { addChar(o, id, t - 3600*1000*1.6); o.chars[id].new = false; });
@@ -66,6 +66,9 @@ const Save = (() => {
       if(s.purchased.s2) s.seasons.owned.s2 = true;   // a Season 2 "reservation" from the demo becomes the real thing
       s.v = 2; s.ver = 2;
     }
+    if(!(s.v >= 3)){ /* v2 -> v3: the movable town and town events. The old lot order becomes the starting layout (town.js reads s.plots). */
+      s.town = s.town && s.town.pos ? s.town : { v:1, pos:{}, deco:null, from:'v2' }; s.tev = s.tev && 'cur' in s.tev ? s.tev : { cur:null, next:0, n:0, log:[], last:'' }; s.v = 3; s.ver = 3; s.migratedV3 = Date.now(); }
+    if(!s.town || !s.town.pos) s.town = { v:1, pos:{}, deco:null }; if(!s.tev || !('cur' in s.tev)) s.tev = { cur:null, next:0, n:0, log:[], last:'' };
     for(const id in s.chars){ const c = s.chars[id]; if(c.vd0 === undefined) c.vd0 = 0; if(!CH[id]) delete s.chars[id]; }
     while(s.plots.length < PLOT_COUNT) s.plots.push(null);
     if(s.hw === undefined) s.hw = 0;
@@ -123,16 +126,23 @@ const Save = (() => {
   /* ---------- buildings ---------- */
   const rate = cid => { const c = s.chars[cid], r = CH[cid].bld.res; return ECON.prodPerHour[r][c.rank-1] * (1 + (c.lvl-1)*0.012); };
   const bcap = cid => rate(cid) * ECON.capHours[s.chars[cid].rank-1];
+  const pmul = () => (s.tev && s.tev.cur && s.tev.cur.type === 'festival' && now() < s.tev.cur.t1) ? TOWN_EV.festival.boost : 1;
   function stored(cid){
     const c = s.chars[cid]; if(!c) return 0;
-    return Math.min(bcap(cid), rate(cid) * Math.max(0, now() - c.last) / 3600000);
+    if(c.frz) return Math.min(bcap(cid), c.hold || 0);
+    return Math.min(bcap(cid), rate(cid) * pmul() * Math.max(0, now() - c.last) / 3600000);
   }
+  /* when the production multiplier changes, re-express every building's stock in the new rate so nothing is gained or lost */
+  function rebase(fn){ const st = {}; for(const id in s.chars) if(!s.chars[id].frz) st[id] = stored(id); fn(); for(const id in st){ const r = rate(id)*pmul(); s.chars[id].last = now() - (r > 0 ? st[id]/r*3600000 : 0); } }
+  function freeze(cid, why){ const c = s.chars[cid]; if(!c || c.frz) return; c.hold = stored(cid); c.frz = why; }
+  function thaw(cid){ const c = s.chars[cid]; if(!c || !c.frz) return; const h = Math.min(bcap(cid), c.hold || 0); c.frz = null; c.hold = 0; c.scrub = 0; c.last = now() - h/(rate(cid)*pmul())*3600000; }
   function collect(cid){
     const n = Math.floor(stored(cid)); if(n < 1) return 0;
     const k = CH[cid].bld.res; const room = cap(k) - s.res[k];
     if(room <= 0){ return -1; }
     const take = Math.min(n, room);
-    add(k, take); s.chars[cid].last = now() - (n - take) / rate(cid) * 3600000; s.chars[cid].new = false;
+    if(s.chars[cid].frz){ add(k, take); s.chars[cid].hold = (s.chars[cid].hold || 0) - take; ev('collect'); emit('collect', { cid, n:take, k }); return take; }
+    add(k, take); s.chars[cid].last = now() - (n - take) / (rate(cid)*pmul()) * 3600000; s.chars[cid].new = false;
     ev('collect'); emit('collect', { cid, n:take, k }); return take;
   }
 
@@ -270,6 +280,7 @@ const Save = (() => {
     let nug = 0; if(out.first) nug += rw.firstClear; if(out.newStars) nug += rw.firstStar * out.newStars;
     if(nug){ add('nuggets', nug, true); out.nuggets = nug; }
     if(win) out.pack = winMeter();
+    out.raid = tevMatch(rv, win);
     markPractice(); ev('game'); if(win) ev('win');
     emit('res', {}); emit('match', out); save(); return out;
   }
@@ -319,6 +330,56 @@ const Save = (() => {
     if(n){ emit('res', {}); emit('settle', n); save(); } return n;
   }
 
+  /* ---------- v3: TOWN EVENTS (a storm, a rival raid, a festival) with real consequences ----------
+     storm: lightning knocks 1-2 buildings offline (production frozen) and leaves debris; repair for Bucks or the crew fixes it 2 h after the storm
+     raid: a rival TPs 2-3 buildings (frozen) and gets cocky (+4 rating); beat them in a Game Day while the raid is on to clean up and take their war chest
+     festival: every building produces x1.5 for 4 h, three gift stalls, and your team starts its next Game Day with +1 Momentum */
+  const placed = () => s.plots.filter(Boolean);
+  const pickN = (arr, n) => arr.slice().sort(() => Math.random() - .5).slice(0, n);
+  function raider(){ const rs = ALL_RIVALS.filter(r => owns(r.season) && unlocked(r)); return (rs.length ? rs[rs.length - 1] : RIVALS[0]); }
+  function tevStart(type, o = {}){
+    const T = TOWN_EV[type]; if(!T || (s.tev.cur && now() < s.tev.cur.t1)) return false; const t = now(), P = placed(); if(P.length < 3 && !o.force) return false;
+    const E = { type, t0:t, t1:t + T.hours*3600000, id:'e' + t, data:{} };
+    if(type === 'storm'){ E.data.hit = pickN(P, P.length > 7 ? 2 : 1); E.data.debris = [0, 1, 2].map(i => ({ i, got:false })); E.data.hit.forEach(c => freeze(c, 'storm')); }
+    if(type === 'raid'){ const rv = o.rv ? RIVAL_BY_ID[o.rv] : raider(); E.data.by = rv.id; E.data.tp = pickN(P, P.length > 8 ? 3 : 2); E.data.tp.forEach(c => freeze(c, 'raid')); E.data.defended = null; }
+    if(type === 'festival'){ rebase(() => { s.tev.cur = E; }); E.data.stalls = [0, 1, 2].map(i => ({ i, got:false })); E.data.spirit = true; }
+    s.tev.cur = E; s.tev.n++; s.tev.last = type; s.tev.log.unshift({ type, t, by:E.data.by || null }); s.tev.log.length = Math.min(s.tev.log.length, 12);
+    emit('tev', { start:type, E }); save(); return true;
+  }
+  function tevEnd(){
+    const E = s.tev.cur; if(!E) return; const t = now();
+    if(E.type === 'festival') rebase(() => { s.tev.cur = null; });
+    if(E.type === 'storm') (E.data.hit || []).forEach(c => { if(s.chars[c] && s.chars[c].frz === 'storm') s.chars[c].fixAt = E.t1 + TOWN_EV.storm.autoFixH*3600000; });
+    if(E.type === 'raid') (E.data.tp || []).forEach(c => { if(s.chars[c] && s.chars[c].frz === 'raid') s.chars[c].fixAt = E.t1 + TOWN_EV.raid.autoCleanH*3600000; });
+    s.tev.cur = null; s.tev.next = Math.max(t, E.t1) + (TOWN_EV.gapH[0] + Math.random()*(TOWN_EV.gapH[1] - TOWN_EV.gapH[0]))*3600000;
+    emit('tev', { end:E.type, E }); save();
+  }
+  function tevTick(){
+    if(!s.tev) return; const t = now();
+    for(const id in s.chars){ const c = s.chars[id]; if(c.frz && c.fixAt && t >= c.fixAt){ c.fixAt = 0; thaw(id); emit('tevfix', id); } }
+    if(s.tev.cur && t >= s.tev.cur.t1) tevEnd();
+    if(s.tut < 9) return;
+    if(!s.tev.next){ s.tev.next = t + TOWN_EV.firstH*3600000; return; }
+    if(!s.tev.cur && t >= s.tev.next){ const w = { storm:.35, raid:.32, festival:.33 }; delete w[s.tev.last]; const ks = Object.keys(w); let r = Math.random()*ks.reduce((a, k) => a + w[k], 0), pickT = ks[0]; for(const k of ks){ r -= w[k]; if(r <= 0){ pickT = k; break; } }
+      if(!tevStart(pickT)) s.tev.next = t + 6*3600000; }
+  }
+  const tevOn = type => !!(s.tev && s.tev.cur && s.tev.cur.type === type && now() < s.tev.cur.t1);
+  function tevRepair(cid){ const c = s.chars[cid]; if(!c || c.frz !== 'storm') return 'no'; const cost = { bucks:TOWN_EV.storm.repair*s.stadium.lvl }; if(!pay(cost)) return 'cost'; thaw(cid); emit('tevfix', cid); save(); return 'ok'; }
+  function tevScrub(cid){ const c = s.chars[cid]; if(!c || c.frz !== 'raid') return 'no'; c.scrub = (c.scrub || 0) + 1; if(c.scrub >= TOWN_EV.raid.scrubs && !tevOn('raid')){ thaw(cid); emit('tevfix', cid); save(); return 'done'; } save(); return tevOn('raid') ? 'raiding' : 'scrub'; }
+  function tevLoot(kind, i){
+    const E = s.tev.cur; if(!E) return null; const list = kind === 'debris' ? E.data.debris : E.data.stalls; const it = list && list[i]; if(!it || it.got) return null; it.got = true;
+    const L = s.stadium.lvl, rw = kind === 'debris' ? { bucks:TOWN_EV.storm.debris*L } : [{ snacks:250*L }, { hype:15 + 5*L }, { nuggets:TOWN_EV.festival.nug }][i];
+    for(const k in rw) add(k, rw[k], true); emit('res', {}); save(); return rw;
+  }
+  function tevMatch(rv, win){ /* a Game Day against the raiders while the raid is on settles it */
+    const E = s.tev.cur; if(!E || E.type !== 'raid' || !rv || rv.id !== E.data.by || E.data.defended != null) return null;
+    E.data.defended = !!win;
+    if(win){ (E.data.tp || []).forEach(c => thaw(c)); const tier = rv.tier || 0, rw = { bucks:300 + 160*tier, snacks:200 + 100*tier }; add('bucks', rw.bucks, true); add('snacks', rw.snacks, true); s.gear[Math.min(3, Math.floor(tier/2))] += 2; s.decor['raid_' + rv.id] = true; E.t1 = now(); E.data.loot = rw; tevEnd(); return { won:true, rw, rv }; }
+    save(); return { won:false, rv };
+  }
+  const rivalBoost = id => (tevOn('raid') && s.tev.cur.data.by === id && s.tev.cur.data.defended == null) ? TOWN_EV.raid.cocky : 0;
+  function useSpirit(){ const E = s.tev.cur; if(E && E.type === 'festival' && E.data.spirit && now() < E.t1){ E.data.spirit = false; save(); return true; } return false; }
+
   /* ---------- daily ---------- */
   function daily(){
     const d = s.daily, k = dayKey();
@@ -353,7 +414,7 @@ const Save = (() => {
   function tick(first){
     s.hw = Math.max(s.hw || 0, Date.now() + s.off); const t = now(); evSettle();
     for(const j of s.jobs.slice()) if(j.end <= t) finishJob(j);
-    fillFree();
+    fillFree(); tevTick();
     if(!first) emit('tick');
   }
 
@@ -387,6 +448,7 @@ const Save = (() => {
     openPack, buyPack, givePack, claimFree, fillFree, rollRarity, pickChar,
     vd, vdNeed, masteryOK, fullMastery, markPractice, isMax, sigState,
     owns, ownedIds, ownSeason, plotOpen, annexOf, PLOT_COUNT, BASE_PLOTS, ANNEX, rvOf, beaten, storyOf, chapterOpen, chapterRead, readChapter, readIntro,
+    tevStart, tevEnd, tevTick, tevOn, tevRepair, tevScrub, tevLoot, tevMatch, rivalBoost, useSpirit, freeze, thaw, pmul, placed,
     evCur, evKey, evS, evSecsLeft, evtDone, evtClaim, evSettle, previewMonth, jumpTo, warp, pool: r => poolByRar(r, ownedIds()),
     unlocked, stars, matchDone, daily, loginBonus, ev, missionReady, claimMission, buySkin, setSkin, mockBuy, tick, cheat, placeWaiting,
     setLineup(sl, cid){ const old = Object.entries(s.lineup).find(([k,v]) => v === cid); if(old) s.lineup[old[0]] = s.lineup[sl]; s.lineup[sl] = cid; save(); emit('lineup'); },

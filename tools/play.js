@@ -34,6 +34,7 @@ const lint = () => (() => {
   await tap('.nb[data-id="play"]'); await tap('.stab[data-id="s2"]'); await check('ladder'); await shot('v2/h_09_ladder_s2');
   await tap('.sbanner [data-a="story"]'); await check('story-list'); await shot('v2/h_10_story_list'); await tap('.chrow.open[data-id="s2|-1"]'); await check('reader'); await shot('v2/h_11_reader');
   for(let i = 0; i < 8 && await page.$('#reader [data-a="storynext"]'); i++) await tap('#reader [data-a="storynext"]', { wait:200 });
+  if(await page.$('#cine')){ for(let i = 0; i < 4; i++){ await page.mouse.click(195, 500); await wait(700); } await shot('v2/h_11b_cinema'); await page.click('.cn-skip'); await wait(900); }
   await ev(() => { HMH.UI.closeAll(); HMH.UI2.renderPlay(); }); await wait(200);
   await tap('.stab[data-id="ev"]'); await check('event'); await shot('v2/h_12_event');
   await ev(() => { HMH.S().res.hype = 500; HMH.UI.updateHUD(); });

@@ -15,7 +15,7 @@ exports.launch = async (opts = {}) => {
   const page = await ctx.newPage(); const logs = [];
   page.on('console', m => { if(['error','warning'].includes(m.type())) { const t = m.text(); if(!/AudioContext/.test(t)) { logs.push('['+m.type()+'] '+t); console.log('[console.'+m.type()+']', t); } } });
   page.on('pageerror', e => { logs.push('[pageerror] '+e.message); console.log('[pageerror]', e.message, (e.stack||'').split('\n').slice(0,3).join(' | ')); });
-  const url = 'file://' + (process.env.HTML || path.join(__dirname, '../dist/index.html')) + '?skiptitle=1' + (opts.q || '');
+  const url = 'file://' + (process.env.HTML || path.join(__dirname, '../dist/index.html')) + (opts.title ? '' : '?skiptitle=1' + (opts.q || ''));
   await page.goto(url); await page.waitForTimeout(400);
   const dir = path.join(__dirname, '../shots'); fs.mkdirSync(dir, { recursive:true });
   const shot = async (name) => { fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive:true }); await page.screenshot({ path: path.join(dir, name + '.png') }); console.log('shot', name); };

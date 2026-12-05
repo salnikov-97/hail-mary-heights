@@ -13,7 +13,7 @@ const UI = (() => {
   const BASE_H = 1190, TOPPAD = 60;
   /* a season's annex adds rows of lots to the bottom of the town */
   const annexRows = () => Math.ceil(Save.ANNEX.reduce((a, x) => a + (S().seasons.owned[x.sid] ? x.to - x.from : 0), 0)/3);
-  const worldH = () => BASE_H + 160*annexRows();
+  const worldH = () => Town.worldH();
   const isNight = () => S().theme === 'night' && Save.owns('s2');
 
   /* ---------- helpers ---------- */
@@ -121,11 +121,7 @@ const UI = (() => {
   }
 
   /* ---------- TOWN ---------- */
-  function fitWorld(){
-    const w = $('#mapw').clientWidth || 390; K = w / 390; const WORLD_H = worldH();
-    const wd = $('#world'); wd.style.transform = `scale(${K})`; wd.style.height = WORLD_H + 'px';
-    wd.parentElement.style.height = ''; wd.style.marginBottom = (WORLD_H*(K-1)) + 'px';
-  }
+  function fitWorld(){ K = Town.fit(); }
   function townBG(night){
     const WORLD_H = worldH(), rows = annexRows(); const road = [492, 652, 812, 972]; for(let i = 0; i < rows; i++) road.push(1132 + i*160);
     let s = `<svg class="bg" viewBox="0 0 390 ${WORLD_H}" preserveAspectRatio="none"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? '#2f7a63' : '#6fcf5c'}"/><stop offset="1" stop-color="${night ? '#1d5148' : '#4aa84a'}"/></linearGradient></defs>`;
@@ -146,62 +142,16 @@ const UI = (() => {
     for(let i=0;i<70;i++){ const x = rr()*390, y = 30 + rr()*1070; if(!road.some(r => Math.abs(y-r) < 28)) s += `<path d="M${x} ${y} l-3 -7 M${x} ${y} l0 -8 M${x} ${y} l3 -7" stroke="#2f8a3a" stroke-width="2" stroke-linecap="round" opacity=".55"/>`; }
     return s + '</g></svg>';
   }
-  function renderTown(){
-    fitWorld(); const w = $('#world'), s = S(), night = isNight(), WORLD_H = worldH();
-    $('#town').classList.toggle('night', night);
-    const bgKey = (night ? 'n' : 'd') + annexRows();
-    if(w.dataset.bg !== bgKey){ w.innerHTML = townBG(night); w.dataset.bg = bgKey; w.style.setProperty('--tp', TOPPAD + 'px'); }
-    $$('#world > :not(svg.bg)').forEach(n => n.remove());
-    /* clouds + decor */
-    const add = (h, st='') => { const d = el(h); if(st) d.style.cssText += st; w.appendChild(d); return d; };
-    if(!night) for(const [x,y,sz] of [[30,14,110],[230,40,140],[330,0,90]]) add(`<img class="cloud" src="${Art.decor('cloud')}" style="left:${x}px;top:${y}px;width:${sz}px">`);
-    const lvl = s.stadium.lvl;
-    /* decor */
-    const D = (k, x, y, wd) => add(`<img src="${Art.decor(k)}" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;transform:translate(-50%,-100%);pointer-events:none">`);
-    [[14,410,50],[376,420,50],[16,578,46],[374,572,52],[14,740,50],[376,742,46],[16,900,52],[374,906,48],[22,1040,54],[360,1020,46]].forEach(([x,y,wd],i) => D(i%3===0?'tree2':'tree', x, y, wd));
-    [[135,462,36],[255,468,36],[135,626,34],[255,624,34],[135,786,36],[255,790,36],[135,948,34],[255,944,34]].forEach(([x,y,wd]) => D('bush', x, y, wd));
-    if(lvl >= 2) D('fountain', 195, 352, 78);
-    if(lvl >= 3 || night) [[40,500],[350,500],[40,660],[350,660],[40,820],[350,820]].forEach(([x,y]) => { D('lamp', x, y, 16); if(night) add(`<div class="lampglow" style="left:${x}px;top:${y - 64}px"></div>`); });
-    if(lvl >= 4){ D('statue', 330, 340, 44); D('statue', 60, 340, 44); }
-    if(lvl >= 5) for(let i=0;i<9;i++) add(`<div class="spark" style="left:${40+i*38}px;top:${30+(i%3)*30}px;animation-delay:${i*.3}s;font-size:${14+i%3*5}px">✦</div>`);
-    for(let i=0;i<22;i++) add(`<img src="${Art.decor('flower')}" style="position:absolute;left:${(i*83)%380}px;top:${360+((i*157)%700)}px;width:14px;opacity:.9;pointer-events:none">`);
-    /* stadium */
-    const sw = 300 + lvl*8;
-    const st = add(`<div class="stad" data-a="stadium" style="left:195px;top:304px;width:${sw}px"><img src="${Art.stadium(lvl, night)}"><div class="blabel" style="left:50%"><b style="font-size:12px;padding-left:6px">${ECON.stadiumNames[lvl-1]}</b><i>Lv${lvl}</i></div></div>`);
-    /* plots & buildings */
-    const lim = ECON.plotsByLvl[lvl-1];
-    PLOT_XY.forEach(([x,y], i) => {
-      if(i >= Save.BASE_PLOTS && !Save.plotOpen(i)) return;      // an annex lot only shows once its season is yours
-      const cid = s.plots[i];
-      if(cid){
-        const c = s.chars[cid], ch = CH[cid], wd = 124 + c.rank*4;
-        const b = add(`<div class="bld ${c.new && !c._seen ? 'drop':''}" data-a="bld" data-id="${cid}" style="left:${x}px;top:${y}px;width:${wd}px">
-          <img class="bimg" src="${Art.bld(cid, c.rank)}">
-          <div class="bubble hidden" data-a="bubble" data-id="${cid}"></div>
-          <div class="blabel" data-a="bldinfo" data-id="${cid}"><img src="${Art.head(cid, c.skin)}"><span>${ch.bld.label}</span><i>R${c.rank}</i></div></div>`);
-      } else if(Save.plotOpen(i)) add(`<div class="plot" data-a="plot" style="left:${x}px;top:${y}px"><img src="${Art.plot('empty')}"><div class="pl">${Save.annexOf(i) ? 'NIGHT LOT' : 'FOR SALE'}</div></div>`);
-      else add(`<div class="plot" data-a="plotlock" style="left:${x}px;top:${y}px;opacity:.9"><img src="${Art.plot('locked')}"><div class="pl">STADIUM Lv${ECON.plotsByLvl.findIndex(n => i < n)+1}</div></div>`);
-    });
-    $$('.bld.drop').forEach(b => setTimeout(() => { const r = rect(b); confetti(r.x, r.y, 36); Snd.play('stinger', 1); toast(`<b>${CH[b.dataset.id].short}</b> opened ${CH[b.dataset.id].bld.name}!`, 'gold', 'town'); }, 600));
-    for(const id in s.chars) s.chars[id]._seen = true;
-    /* walkers */
-    UI3.townFX(w, add, WORLD_H);
-    walkers = []; const owned = Object.keys(s.chars);
-    owned.forEach((id, i) => { const ys = [494,654,814,974]; const wk = add(`<div class="walker"><img src="${Art.char(id, s.chars[id].skin)}"></div>`); walkers.push({ el:wk, x:rnd(0,390), y:ys[i%4]+rnd(-8,10), v:(rnd(10,22))*(Math.random()<.5?-1:1) }); });
-    updateBubbles(); UI3.townChrome();
-  }
+  function renderTown(){ Town.render(); UI3.townChrome(); }
   function updateBubbles(){
     const s = S();
     $$('.bld').forEach(b => {
       const cid = b.dataset.id, c = s.chars[cid]; if(!c) return;
-      const bub = $('.bubble', b), st = Save.stored(cid), cap = Save.bcap(cid), k = CH[cid].bld.res;
+      const bub = $('.bubble', b); if(!bub) return; const st = Save.stored(cid), cap = Save.bcap(cid), k = CH[cid].bld.res;
       const show = st >= Math.max(1, cap*.12);
       bub.classList.toggle('hidden', !show);
       if(show){ const n = Math.floor(st); if(bub.dataset.n != n){ bub.innerHTML = `${ic(k,22)}${fmtN(n)}`; bub.dataset.n = n; } bub.classList.toggle('full', st >= cap*.98); }
     });
-  }
-  function tickWalkers(dt){
-    for(const w of walkers){ w.x += w.v*dt; if(w.x > 410){ w.x = -20; } if(w.x < -20){ w.x = 410; } w.el.style.left = w.x+'px'; w.el.style.top = w.y+'px'; const im = $('img', w.el); im.style.transform = w.v < 0 ? 'scaleX(-1)' : ''; }
   }
   function collectFrom(cid){
     const b = $(`.bld[data-id="${cid}"]`); const r = Save.collect(cid);
@@ -255,7 +205,7 @@ const UI = (() => {
     const host = $('#cs'); if(!host || !curChar) return;
     const sc = host.closest('.sheet').scrollTop; const cid = curChar, s = S(), c = s.chars[cid], ch = CH[cid], R = RAR[ch.rar], own = !!c;
     const lvl = own ? c.lvl : 1, rank = own ? c.rank : 1, sig = own ? c.sig : 0;
-    let h = `<div class="hero rbg${ch.rar}"><div class="rays"></div><img class="big" src="${Art.char(cid, own?c.skin:'default')}" style="${own?'':'filter:brightness(.25) drop-shadow(0 0 8px #fff)'}"><div class="nameb"><b>${ch.name}</b><i>${ch.title}</i></div></div>`;
+    let h = `<div class="hero rbg${ch.rar}"><div class="rays"></div>${Rig.has(cid) ? `<div class="big rigbig" style="${own?'':'filter:brightness(.25) drop-shadow(0 0 8px #fff)'}">${Rig.svg(cid, { skin:own ? c.skin : 'default', cls:'idle' })}</div>` : `<img class="big" src="${Art.char(cid, own?c.skin:'default')}" style="${own?'':'filter:brightness(.25) drop-shadow(0 0 8px #fff)'}">`}<div class="nameb"><b>${ch.name}</b><i>${ch.title}</i></div></div>`;
     h += `<div class="row" style="justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap"><span class="rchip rc${ch.rar}">${R.n}</span><span class="tag" style="background:#3a2b60">${ch.pos} · ${POS_NAME[ch.pos]}</span>${own?`<span class="tag" style="background:#3a86e8">Lv ${lvl}</span><span class="tag" style="background:#e0781a">Rank ${rank}</span>`:''}${ch.season !== 's1' ? `<span class="tag" style="background:${SEASON[ch.season].accent}">${SEASON[ch.season].icon} ${SEASON[ch.season].n}</span>` : ''}${own && Save.isMax(cid) ? '<span class="tag" style="background:linear-gradient(#ffd23a,#e0781a);color:#2a1a33">★ MAXED</span>' : ''}</div>`;
     h += `<div class="mut" style="text-align:center;font-style:italic;margin-bottom:8px">"${ch.quote}"</div>`;
     if(!own){ h += `<div class="panel" style="text-align:center"><b class="lil" style="font-size:17px">Not in town yet!</b><div class="mut">Find ${ch.short} in Game Day & Prime Time packs${ch.season !== 's1' ? ' (and the ' + SEASON[ch.season].n + ' Premiere Pack)' : ''}. ${ch.rar >= 3 ? 'A true game-changer. Pulls are rare...' : ''}</div></div>`; }
@@ -263,7 +213,7 @@ const UI = (() => {
     const lab = STAT_LAB[ch.pos], keys = ['spd','skl','pwr'];
     h += `<div class="panel">${keys.map((k,i) => { const v = own ? Save.stat(cid,k) : ch.stats[k]; return `<div class="stat"><b style="width:74px">${lab[i]}</b><div class="bar ${['b','y','r'][i]}"><i style="width:${Math.min(100, v)}%"></i></div><em>${v}</em></div>`; }).join('')}</div>`;
     /* abilities */
-    h += `<div class="ab"><div class="aic">${ic(ch.ab.icon)}</div><div class="grow"><h4>${ch.ab.name}<span class="kind">${KIND_LAB[ch.ab.kind]}</span></h4><p>${sigText(ch, sig)}</p></div></div>`;
+    const A3 = AB3[cid]; h += `<div class="ab"><div class="aic">${ic(ch.ab.icon)}</div><div class="grow"><h4>${ch.ab.name}<span class="kind">${KIND_LAB[ch.ab.kind]}</span></h4><p>${sigText(ch, sig)}</p>${A3 ? `<div class="abcost">${A3.mo ? `<span class="mo3">${A3.mo} ⚡ Momentum</span>` : ''}${A3.cd ? `<span>⟳ ${A3.cd}-play cooldown</span>` : ''}${A3.charges ? `<span>× ${A3.charges[sig]} per game</span>` : ''}<span class="risk">⚠ ${A3.risk}</span>${A3.counter ? `<span class="ctr">⚑ Counter: ${A3.counter}</span>` : ''}</div>` : ''}</div></div>`;
     h += `<div class="ab ${own && c.awk ? '' : 'lock'}"><div class="aic">${own && c.awk ? ic('awake') : ic('lock')}</div><div class="grow"><h4>${ch.aw.name}<span class="kind">AWAKENED</span></h4><p>${ch.aw.desc}</p></div></div>`;
     if(own){
       const job = Save.jobOf(cid);
@@ -292,6 +242,7 @@ const UI = (() => {
       if(sig < 5){ const need = ECON.sigCopies[sig]; if(!Save.masteryOK('sig', cid)) h += UI3.seasoning('sig', cid); else h += `<button class="btn block ${c.copies >= need ? 'yellow' : 'gray off'}" data-a="sig">Raise Signature <span class="cost ${c.copies>=need?'':'bad'}">${ic('star',16)}${need} cop${need>1?'ies':'y'}</span></button>`; }
       h += `</div>`;
       h += UI3.masteryPanel(cid);
+      const LR = LORE[cid]; if(LR) h += `<div class="panel lore"><h3>📼 Backstory</h3>${LR.map(([k, t]) => loreUnlocked(k) ? `<p>${t}</p>` : `<p class="lk">??? · read ${k.startsWith('s2') ? 'The Night Shift' : 'Season 1'} ${+k.split(':')[1] < 0 ? 'prologue' : 'chapter ' + (+k.split(':')[1] + 1)}</p>`).join('')}</div>`;
       /* building */
       const k = ch.bld.res;
       h += `<div class="panel"><h3>${ch.bld.name}</h3><div class="row"><img src="${Art.bld(cid, rank)}" style="width:96px"><div class="grow mut">Makes <b>${ic(k,16)} ${RES[k].n}</b><br>${Math.round(Save.rate(cid))}/hour · holds ${fmtN(Save.bcap(cid))}<br>Stored: <b>${fmtN(Save.stored(cid))}</b></div></div></div>`;
@@ -388,7 +339,7 @@ const UI = (() => {
       case 'setslot': { const [sl, cid] = id.split('|'); Save.setLineup(sl, cid); closeModal(t.closest('.mdl')); renderTeam(); updateHUD(); Snd.play('buy'); break; }
       case 'autolineup': Save.autoLineup(); renderTeam(); updateHUD(); toast('Best players picked!', 'good'); Snd.play('level'); break;
       case 'startlineup': { const sl = SLOTS.find(x => SLOT_POS[x] === CH[curChar].pos && s.lineup[x] !== curChar && (!s.lineup[x] || true)); const free = SLOTS.find(x => SLOT_POS[x] === CH[curChar].pos && !s.lineup[x]); Save.setLineup(free || sl, curChar); renderChar(); updateHUD(); Snd.play('buy'); toast(`${CH[curChar].short} joins the starting lineup!`, 'good'); break; }
-      case 'levelup': { if(Save.levelUp(curChar)){ Snd.play('level'); renderChar(); updateHUD(); const im = $('.hero img.big'); im.classList.remove('up'); void im.offsetWidth; im.classList.add('up'); advanceTut(4); if(cur==='team') renderTeam(); } else { Snd.play('error'); toast(costWord(Save.levelCost(curChar)), 'bad'); t.classList.add('shake'); setTimeout(() => t.classList.remove('shake'), 400); } break; }
+      case 'levelup': { if(Save.levelUp(curChar)){ Snd.play('level'); renderChar(); updateHUD(); const im = $('.hero .big'); if(im){ im.classList.remove('up'); void im.offsetWidth; im.classList.add('up'); } advanceTut(4); if(cur==='team') renderTeam(); } else { Snd.play('error'); toast(costWord(Save.levelCost(curChar)), 'bad'); t.classList.add('shake'); setTimeout(() => t.classList.remove('shake'), 400); } break; }
       case 'rankup': { const r = Save.startJob('rank', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='crew'?'All crews are busy!':r==='level'?'Reach the level cap first.':r==='cap'?'Upgrade the Stadium first.':r==='mastery'?'This rank needs more Veteran Days. Time cannot be bought.':costWord(Save.rankCost(curChar)), 'bad'); } break; }
       case 'awaken': { const r = Save.startJob('awaken', curChar); if(r === 'ok'){ Snd.play('buy'); renderChar(); updateHUD(); } else { Snd.play('error'); toast(r==='rank'?'Awakening needs Rank 2.':r==='mastery'?'Awakening needs more Veteran Days.':r==='crew'?'All crews are busy!':costWord(Save.awakenCost(curChar)) || 'Not yet.', 'bad'); } break; }
       case 'sig': { if(Save.addSig(curChar)){ Snd.play('rank'); renderChar(); toast('Signature level up!', 'gold', 'star'); } else { Snd.play('error'); toast('Need more spare copies. Open packs!', 'bad'); } break; }
@@ -420,7 +371,7 @@ const UI = (() => {
     });
     window.addEventListener('resize', () => { if(cur === 'town') fitWorld(); positionHand(); });
     let last = performance.now();
-    (function loop(t){ const dt = Math.min(.1, (t - last)/1000); last = t; if(cur === 'town') tickWalkers(dt); requestAnimationFrame(loop); })(last);
+    Town.init();
     setInterval(tick, 1000);
   }
   return { init, go, toast, flash, isNight, worldH, confetti, modal, closeModal, closeAll, fly, rect, costHTML, costWord, renderTown, renderTeam, renderChar, openChar, updateHUD, advanceTut, dialog, positionHand, jobBox, el, get cur(){ return cur; }, get curChar(){ return curChar; }, updateBubbles };

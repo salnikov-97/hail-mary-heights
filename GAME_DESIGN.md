@@ -1,4 +1,4 @@
-# HAIL MARY HEIGHTS — Game Design Document (v2: the long-term game)
+# HAIL MARY HEIGHTS — Game Design Document (v3: the town, the cast, the story, the field)
 
 > *Build the town. Build the team. Pull a legend. Come back tomorrow.*
 > A goofy town-builder × Retro Bowl-style football × FIFA-style pack-opening game for a phone browser.
@@ -8,7 +8,93 @@
 
 ---
 
-## 0. What changed in v2 (read this first)
+## 0. What changed in v3 (read this first)
+
+v2 made the game last; v3 makes it something people show their friends. A playtest said four things fell short: **abilities were too strong, the football was too simple, the NPC art was ugly, and the story was generic text boxes.** v3 rebuilds all four and adds a living, movable town as the home screen.
+
+| | v2 | v3 |
+|---|---|---|
+| **Abilities** | free to fire, short or no cooldowns, no downside | **cost Momentum** (a team meter earned by first downs, big plays, sacks and takeaways, lost on turnovers), cooldowns, charges, a **risk** for each, and **rival counters** |
+| **Football** | 3 offensive calls, 3 defensive calls, no reads | **6-play playbook** (Slant, Post, Dive, Screen, Play Action, QB Keeper) × **5 defensive calls** (Blitz, Man, Deep Zone, QB Spy, Run Stop) with a rock-paper-scissors **edge**; **pre-snap reads** (the formation and alignment tell you the call, sometimes disguised); **drag-to-position** defenders and receivers; **fatigue** with auto-subs; **15 rival-specific tactics** with a scouting report and a captain |
+| **Characters** | one body template with costume swaps | **every character redrawn by hand** in one art direction ("Saturday-morning gouache", `docs/ART_DIRECTION.md`): 16 playable characters, **16 rival-town captains** (new), 10 expressions, poses, idle and activity animations |
+| **Nuggets** | a yellow gold blob | **the Golden Gridiron Nugget**: a crispy chicken nugget with football laces, served in a Paper Boat, Snack Box, Family Bucket and Golden Barrel |
+| **Town** | fixed lots, characters sliding along a road | **the home screen**: a 13-column snapping grid with streets; buildings in 4 sizes (stadium 9×6, Common 3×3, Rare/Epic 4×3, Legendary 4×4, Mythic 5×4) and decor you **long-press and drag** (green = fits, red = blocked), saved; every character **walks, works, chats and reacts** with their own idle and activity animation |
+| **Town events** | none | **Thunderstorm** (buildings knocked out, debris), **Rival Raid** (buildings TP'd, a cocky rival; beat them to clean up and take their war chest) and **Founders' Festival** (×1.5 production, gift stalls, +1 Momentum) |
+| **Story** | text boxes | **illustrated, animated scenes** (12 painted backgrounds, a camera, letterbox, comic bubbles, title slams, silhouette reveals, stingers), a **Season 1 mystery arc** (the Great Goose Incident) with **Terry's conspiracy board**, **character backstories** and **rival town dossiers** that unlock as you play; chapters can **trigger town events** |
+| **Saves** | v2 | **v3, migrated in place** (`tools/migrate3.js` against the real v2 build) |
+
+### 0.1 Abilities now cost something
+Momentum: 0–5 pips, start at 2 (3 after a festival). **+1** first down, **+1** big play (20+ yd), **+2** touchdown, **+1** sack / takeaway / defensive stop; **−2** turnover, **−1** sacked. Fatigue: every hero loses stamina per play (12 for the ball carrier, 5 for skill players, 3 for linemen), recovers 13 per play off the field; under 50 stamina stats drop, under 20 a Rookie subs in for a play. Using an ability costs 10 stamina.
+
+| Character | Ability | v2 | v3 cost | v3 risk / counterplay |
+|---|---|---|---|---|
+| Biff | Protein Rush | free, shrug 1→3 | **1 ⚡**, shrug 1→2 | **12% fumble** on the shrug, then sits out 2 plays; Gravy Train and Squatches gang-tackle |
+| Dottie | Butterscotch Boost | passive: every FG ×1.4 wider, +8 yd | **2 charges a game** (3 at Sig 4+), armed per kick: ×1.4 wider, +6 yd | +4 yd passive only; no candy = normal kick |
+| Gus | Wet Floor | cd 2 | **1 ⚡, cd 3** | the puddle slips **your defenders too**; Gravy Train hops it half the time |
+| Gerald | Terribly Sorry | guaranteed sack in 1.5→2.2 yd, always | radius 1.3→1.9 | after every sack he **sits out the next defensive play** apologizing; screens and quick passes beat him |
+| Terry | Red String | openness rings all play, −30→−65% scatter | free | rings only for **2.2–3.8 s after the snap**, then static; −25→−50% scatter; **Tooting tubas and Barn Owls jam him** (half the window) |
+| Pete | Hot Delivery | cd 3, always lures 2 | **1 ⚡, cd 3** | lures 2, then 1 per pizza in the same half; **Mount Gravy is never hungry** |
+| Dale | Good Boy, Fetch! | cd 3, −45% | **1 ⚡, cd 3**, −35% | **15% SQUIRREL!** (Biscuit runs off) |
+| Twins | Twin Threat | passive 3rd receiver every pass | **1 ⚡ per pass play** (armed) | Pickleburg double-covers your best receiver |
+| Timmy | Group Project | unlimited laterals | free | **2 laterals a play** (3 awakened), fumble risk per pitch (6% + 5% per lateral + 24% with defenders near) |
+| Wanda | Traffic Control / STOP! | 1→4 hot routes **per play**, STOP free | 3→6 hot routes **per game**; STOP **2 ⚡** | a whistle budget |
+| Doc | Rewind / Slow-mo | once a game, free | **2 ⚡** / **1 ⚡, cd 3** | the defense **remembers** the rewound play: call it again and they read it |
+| Mayor | Executive Order | once a half, free | **3 ⚡** | needs a hot streak |
+| Tilly | Air Horn | recharge 2 plays | **1 ⚡**, cd 2 | after 2 honks the rival wears **earplugs** (half the flinch) |
+| Nancy | Lullaby Shot | cd 3, any range | **1 ⚡, cd 3, 9-yd range** | a **juke in flight dodges** it |
+| Boo | Spectral Timing | solid 45→75% | solid 40→68% | Eternal Noon's sun: 15% less solid |
+| Count | Bat Trick | once a half, sure first down | **2 ⚡** | in daylight **25% SUNBURN** (half distance, can mean a turnover on downs); Eternal Noon 50%; night games are safe |
+
+### 0.2 The deeper field
+- **Play-calling.** `EDGE[play][call]` (in `data.js`) gives each matchup a value from −0.8 to +0.8: Screen burns the Blitz (+0.8), Play Action kills a Run Stop (+0.8), a QB Spy shuts down the Keeper (−0.8), a Deep Zone smothers the Post (−0.7). The edge changes how fast the defense reacts, how well it pursues and covers, and how long the line holds. A strong edge pops a "GOOD CALL!" or "THEY READ IT!" so the matrix teaches itself.
+- **Defensive reads.** The rival decides first. On defense their formation tells you (Heavy I-formation = run or play action, Spread shotgun = pass); on offense their alignment tells you (linebackers creeping = blitz, safeties deep = zone, corners pressed = man, a linebacker parked on the QB = spy, eight in the box = run stop). Each town **disguises** 10–35% of its looks. Terry awakened reads them perfectly ("It's a BLITZ. I KNEW IT!").
+- **Positioning.** Before the snap, drag your linebackers and defensive backs (on defense) or your receivers and back (on offense).
+- **Rival tactics** (shown in a scouting report with the town's captain before kickoff): Headless Chickens, Cheese Wall, Brass Section, Bigfoot Blitz, In a Pickle, Gravy Slide, Always Raining, Butler Service (counter-calls your favorite play), Sleepwalking, Forklift Line, Who? Who? (reads one play in four), Moon Gravity, Time-and-a-Half, Rocket Launch, Eternal Noon.
+- **Still short:** 4 × 45 s quarters; one more tap per play.
+
+### 0.3 Pacing and economy, re-checked on the v3 engine
+The win model was **re-fitted on the v3 engine** (`tools/calib.js`, real bot matches in headless Chrome, 138 cells). Because abilities now cost something and rivals read and counter, the bot initially won less (Season 1 88% → 84%, Season 2 69% → 46%) and the average first max drifted from ~101 to ~109 days. Rewards are tied to the ladder tier, not the rating, so every rival rating was lowered by 4 and two tactics were softened, then the model was re-fitted again:
+
+| Days to first full max (simulated, 12 players each) | Casual | Average | Hardcore | Theoretical optimal | Big spender ($360) |
+|---|---|---|---|---|---|
+| v2 (for reference) | 263 | ~101 | 47–51 | 46 | 46 |
+| **v3, final** (town events on, win model re-fitted: S1 88%, S2 57% bot wins) | **259–264** | **100–102** | **47–51** | **46** | **46** |
+| v3, gate off (ablation) | 251–265 | 101–103 | 30–32 | 17–18 | 16 |
+| v3 before the rating retune (for honesty) | 269–275 | 109 | 49–52 | 46 | 46 |
+
+**The 46-day floor is untouched:** `tools/floor.js` (infinite resources, every speed-up, up to 200 Game Days a day) still reaches the first full max on **day 47** with town events running, and no character's Veteran Days ever exceed the town's Practice Days. Town events live in `state.js`, so the pacing sim plays them too.
+
+### 0.4 v3 playtest log: three passes
+Each pass: the real game in headless Chrome at 390×844 (plus 360×640), played and screenshotted (town, a match, the story, the Nugget, walkouts, the title), console watched, then the simulations re-run.
+
+**Pass 1: build it, play it, measure it**
+| Found | Fixed |
+|---|---|
+| The defensive read hint sat on top of the ability chips (the 5-call grid is taller than v2's 3 cards) | hint moved above the HUD |
+| The pre-snap screenshot was hidden by the new scouting report | tour waits for the report to leave |
+| `migrate.js` expected save v2; the Bat Trick test hit the new 25% daylight sunburn | tests updated to v3 rules (night game, Momentum) |
+| **Win model:** on the v3 engine the bot won less (Season 1 88% → 84%, Season 2 69% → 46%); the average first max drifted **101 → 109 days** | see passes 2–3 |
+
+**Pass 2: polish and soften**
+| Found | Fixed |
+|---|---|
+| Activity props leaked into static images: Wanda's ducklings and the Mayor's podium in the walkout and on the title screen | props are hidden inside the SVG unless the character is working |
+| The walkout drew a 107×150 SVG blown up (blurry) | the character is rasterised once at 840 px |
+| Buildings looked lost on their lots; the blocks were bare grass | building art 136% of the footprint, a garden of movable trees and bushes in every block |
+| Walkers stood on top of the building name labels | they work beside their building |
+| The intro dialog broke every highlighted word onto its own line (an old v2 bug) | inline highlights |
+| Four tactics stacked too hard against a player who does not read tells | Owls read 1 in 4 (was 1 in 3), Butler counters 60% (was 80%), Moon Gravity and the rain softened, disguise ≤ 35%. Re-fitted: still ~109 days |
+
+**Pass 3: retune and lock**
+| Found | Fixed |
+|---|---|
+| Average still ~8% slow | every rival rating −4 (rewards follow the ladder tier, not the rating, so the economy tables are unchanged); re-fitted: **Average 100–102 days**, floor day 47 |
+| The Nancy test was flaky: the rival now plans its play before you call yours, so the test sometimes got a pass play | the test pins the rival's run |
+| Regression | `migrate.js` 15/15 · `migrate3.js` 13/13 · `test_s2.js` 11/11 (×3) · `test_s3.js` 11/11 · `calendar.js` 7/7 · `play.js` 0 console errors, 0 layout issues · `monkey.js` 2 seeds, 1,543 random actions, 0 errors · `matches.js` 15 games, 0 stuck · `floor.js` holds · the town runs at 60 fps with 16 walkers and a festival |
+
+---
+
+## 0b. What changed in v2
 
 | | v1 (the slice) | v2 |
 |---|---|---|
@@ -154,28 +240,28 @@ Live-service references (see §13) agree that long timers are the mechanic playe
 ### Match rewards per win (the ladder sets the tier; rewards scale with it)
 **Heights League (Season 1):**
 
-| Rival | Rating | Hype | Bucks | Snacks | Gear | Nuggets: first star / first clear |
+| Rival | Rating (v3) | Hype | Bucks | Snacks | Gear | Nuggets: first star / first clear |
 |---|---|---|---|---|---|---|
-| 1 Mudflap Meadows | 38 | 10 | 220 | 120 | 2×T1 | 5 / 10 |
-| 2 Port Cheddarton | 44 | 13 | 430 | 235 | 3×T1 | 6 / 13 |
-| 3 Lower Upper Tooting | 50 | 16 | 720 | 400 | 2×T2 | 7 / 16 |
-| 4 Sasquatch Falls | 57 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 8 / 19 |
-| 5 Pickleburg | 64 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 9 / 22 |
-| 6 Mount Gravy | 72 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 10 / 25 |
-| 7 Saint Soggy | 81 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 11 / 28 |
-| 8 Hoity-Toity Hills | 91 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 12 / 31 |
+| 1 Mudflap Meadows | 34 | 10 | 220 | 120 | 2×T1 | 5 / 10 |
+| 2 Port Cheddarton | 40 | 13 | 430 | 235 | 3×T1 | 6 / 13 |
+| 3 Lower Upper Tooting | 46 | 16 | 720 | 400 | 2×T2 | 7 / 16 |
+| 4 Sasquatch Falls | 53 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 8 / 19 |
+| 5 Pickleburg | 60 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 9 / 22 |
+| 6 Mount Gravy | 68 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 10 / 25 |
+| 7 Saint Soggy | 77 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 11 / 28 |
+| 8 Hoity-Toity Hills | 87 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 12 / 31 |
 
 **The Night Shift (Season 2):**
 
-| Rival (team) | Rating | Hype | Bucks | Snacks | Gear | Nuggets: star / clear |
+| Rival (team) | Rating (v3) | Hype | Bucks | Snacks | Gear | Nuggets: star / clear |
 |---|---|---|---|---|---|---|
-| 1 Snooze Junction (Sleepwalkers) | 62 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 5 / 11 |
-| 2 Port Nocturne (Night Crawlers) | 70 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 5 / 13 |
-| 3 Hootenholler (Barn Owls) | 78 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 6 / 15 |
-| 4 Moonpie Mesa (Lunar Lunches) | 86 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 7 / 17 |
-| 5 Graveyard Shiftington (Overtimers) | 95 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 7 / 19 |
-| 6 Cape Coffinaveral (Rocket Ghouls) | 104 | 34 | 4,140 | 2,440 | 4×T4, 2×T3 | 8 / 20 |
-| 7 Eternal Noon (Sunbeams, finale) | 112 | 37 | 4,990 | 2,955 | 5×T4, 2×T3 | 8 / 22 |
+| 1 Snooze Junction (Sleepwalkers) | 58 | 19 | 1,090 | 615 | 3×T2, 2×T1 | 5 / 11 |
+| 2 Port Nocturne (Night Crawlers) | 66 | 22 | 1,540 | 880 | 2×T3, 2×T2 | 5 / 13 |
+| 3 Hootenholler (Barn Owls) | 74 | 25 | 2,070 | 1,195 | 3×T3, 2×T2, 2×T1 | 6 / 15 |
+| 4 Moonpie Mesa (Lunar Lunches) | 82 | 28 | 2,680 | 1,560 | 2×T4, 2×T3, 2×T2 | 7 / 17 |
+| 5 Graveyard Shiftington (Overtimers) | 91 | 31 | 3,370 | 1,975 | 3×T4, 2×T3, 2×T2 | 7 / 19 |
+| 6 Cape Coffinaveral (Rocket Ghouls) | 100 | 34 | 4,140 | 2,440 | 4×T4, 2×T3 | 8 / 20 |
+| 7 Eternal Noon (Sunbeams, finale) | 108 | 37 | 4,990 | 2,955 | 5×T4, 2×T3 | 8 / 22 |
 
 There is deliberately **no T5 faucet from matches**; Golden Whistles come from crafting (3→1) and Mythic duplicates. Stars: ★ win · ★★ win by 8+ **or** hold them to ≤7 · ★★★ both. Losses pay 30%, no gear. Season Nugget rewards are ×0.6 (a paid pack should not refund itself).
 
@@ -271,7 +357,7 @@ A season object: `{ id, num, n, sub, free, released, usd, accent, icon, tagline,
 
 ### Season 2: The Night Shift ($6.99, one-time, **not** sold for Nuggets)
 - **Story, 8 parts** (prologue + one chapter per town): the clock strikes twenty-five, the Night League wants a game, and the Night Shift crew (Nancy, Tilly, Boo, the Count) lead the Heights through seven towns of sleepwalkers, dockworkers, owls, snack cake, overtime ghosts and rocket ghouls to **Eternal Noon**, where Mayor Sunny Dayz wants to ban night games. The finale is played at dawn under the floodlights. Each chapter pays 8–12 Nuggets (first read).
-- **Ladder:** Snooze Junction 62 · Port Nocturne 70 · Hootenholler 78 · Moonpie Mesa 86 · Graveyard Shiftington 95 · Cape Coffinaveral 104 · **Eternal Noon 112**. The finale is built for a fully maxed team: our bot with every character at Level 50 / Rank 5 (no awakenings, no signatures) wins it **about half the time** (8 matches, margin −1.6), and at Level 40 it loses by a dozen points; a human steering well, with awakened abilities, should do better.
+- **Ladder (v3 ratings):** Snooze Junction 58 · Port Nocturne 66 · Hootenholler 74 · Moonpie Mesa 82 · Graveyard Shiftington 91 · Cape Coffinaveral 100 · **Eternal Noon 108**. The finale is built for a fully maxed team: our bot with every character at Level 50 / Rank 5 (no awakenings, no signatures) wins it **about half the time** (8 matches, margin −1.6), and at Level 40 it loses by a dozen points; a human steering well, with awakened abilities, should do better.
 - **Reskin:** the town goes Night Shift (moon, stars, lit lamps, glowing windows, floodlit stadium, a night field in every Night League match); a sun/moon button toggles it back.
 - **Annex:** 4 extra building lots at the bottom of the town for the new crew. They accept only that season's characters, so they never stand in for Stadium lots.
 - **Premiere Pack** with purchase: a guaranteed Night Shift pull (Rare 45 / Epic 35 / Legendary 20) plus 100 Nuggets.
