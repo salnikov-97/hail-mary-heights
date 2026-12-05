@@ -31,7 +31,7 @@ const Town = (() => {
     return L;
   }
   const GARDEN = {}; for(let b = 0; b < 5; b++){ const r = PLAZA + 1 + b*5; GARDEN['g' + b + 'a'] = [0, r]; GARDEN['g' + b + 'b'] = [5, r]; GARDEN['g' + b + 'c'] = [7, r]; GARDEN['g' + b + 'd'] = [12, r]; }
-  const DEFAULT_DECO = { t1:[0,0], t2:[12,1], t3:[0,6], t4:[12,6], t5:[0,9], t6:[12,9], b1:[5,10], b2:[7,12], b3:[1,7], bn1:[10,7], pond:[0,22], fountain:[5,6], l1:[5,9], l2:[7,9], l3:[5,14], l4:[7,14], st1:[0,3], st2:[12,3] };
+  const DEFAULT_DECO = { t1:[0,0], t2:[12,1], t3:[0,6], t4:[12,6], t5:[0,9], t6:[12,9], b1:[5,10], b2:[7,12], b3:[1,7], bn1:[10,7], pond:[0,21], fountain:[5,6], l1:[5,9], l2:[7,9], l3:[5,14], l4:[7,14], st1:[0,3], st2:[12,3] };
   function ensure(){
     const s = S(); s.town = s.town || { v:1, pos:{} }; const P = s.town.pos, O = objects();
     if(!P.stadium) P.stadium = [2, 0];

@@ -29,11 +29,14 @@ const UI2 = (() => {
     if(type === 'free'){ if(!Save.claimFree()) return; type = 'game'; }
     const res = Save.openPack(type); if(!res) return;
     const wasTut = S().tut === 2;
-    await Packs.run(res);
+    const out = await Packs.run(res);
     if(wasTut) UI.advanceTut(2);
     UI.updateHUD(); renderPacks(); UI.positionHand();
     if(UI.cur === 'town') UI.renderTown();
+    if(out && out.again) openNext(type);
   }
+  /* "Open another": the same pack type again, else a stored free Game Day Pack (mirrors Packs' own `again` test) */
+  function openNext(type){ const s = S(); if((s.packs.inv[type] || 0) > 0) return openPack(type); if(type === 'game' && s.packs.free.n > 0) return openPack('free'); }
   function oddsModal(id){
     const P = PACKS[id], tot = P.odds.reduce((a,b) => a+b, 0);
     const owned = P.season ? [P.season] : Save.ownedIds(), poolN = i => poolByRar(i, owned).length;
@@ -177,5 +180,5 @@ const UI2 = (() => {
     }
   }
   const getSel = () => selRival;
-  return { renderPacks, tickPacks, renderPlay, renderKick, renderStore, onClick, showTitle, intro, openMissions, openSettings, startMatch, openPack, getSel, setSel:r => { selRival = r; } };
+  return { renderPacks, tickPacks, renderPlay, renderKick, renderStore, onClick, showTitle, intro, openMissions, openSettings, startMatch, openPack, openNext, getSel, setSel:r => { selRival = r; } };
 })();

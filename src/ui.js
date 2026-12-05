@@ -105,7 +105,7 @@ const UI = (() => {
     const s = S();
     const rd = MISSIONS.filter(Save.missionReady).length + (s.daily.login ? 0 : 1);
     $('#mdot').textContent = rd; $('#mdot').classList.toggle('hidden', !rd);
-    const pk = s.packs.inv.game + s.packs.inv.prime + s.packs.inv.bench + s.packs.free.n;
+    const pk = Object.keys(PACKS).reduce((n, id) => n + (s.packs.inv[id] || 0), 0) + s.packs.free.n; /* Premiere packs too */
     const d = $('#dot-packs'); d.textContent = pk; d.classList.toggle('hidden', !pk);
     let up = 0; for(const id in s.chars){ const c = s.chars[id]; if(c.lvl < Save.levelCap(id) && Save.canAfford(Save.levelCost(id))) up++; }
     const t = $('#dot-team'); t.textContent = up; t.classList.toggle('hidden', !up);

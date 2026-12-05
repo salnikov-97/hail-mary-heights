@@ -11,7 +11,7 @@
   const params = new URLSearchParams(location.search);
   const start = () => {
     UI.updateHUD();
-    if(s.pending){ const p = s.pending; s.pending = null; Save.save(); Packs.run(p).then(() => { UI.updateHUD(); UI.renderTown(); }); return; }
+    if(s.pending){ const p = s.pending; s.pending = null; Save.save(); Packs.run(p).then(out => { UI.updateHUD(); UI.renderTown(); if(out && out.again) UI2.openNext(p.type); }); return; }
     if(Save.loginBonus && !s.daily.login && s.tut >= 9){ Save.loginBonus(); UI.toast(`Daily login: +${ECON.loginBonus} Nuggets!`, 'gold', 'nuggets'); }
     Snd.music('town');
     if(s.tut === 0) UI2.intro(); else setTimeout(() => UI3.eventToast(), 900);

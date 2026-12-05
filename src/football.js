@@ -306,7 +306,7 @@ const FB = (() => {
   function newPlay(kind, call){
     const d = dir(), los = G.los, off = G.poss, df = 1 - off;
     G.ents.forEach(e => { e.face = off === e.team ? d : -d; });
-    const P = G.play = { kind, d, off, df, t:-.35, ents:G.ents, pass:['quick','deep','screen','pa'].includes(kind), run:kind === 'run' || kind === 'option', thrown:false, over:false, carrier:null, ball:null, qb:null, pairs:[], puddles:[], dogs:[], pizza:null, hot:0, hotMax:0, call:call || 'bal', result:null, firstEnt:null, blitz:[], gain:0, twin:null, swapUsed:false, stopFx:null, lat:0, snapT:0, contactT:0 };
+    const P = G.play = { kind, d, off, df, startOff:off, t:-.35, ents:G.ents, pass:['quick','deep','screen','pa'].includes(kind), run:kind === 'run' || kind === 'option', thrown:false, over:false, carrier:null, ball:null, qb:null, pairs:[], puddles:[], dogs:[], pizza:null, hot:0, hotMax:0, call:call || 'bal', result:null, firstEnt:null, blitz:[], gain:0, twin:null, swapUsed:false, stopFx:null, lat:0, snapT:0, contactT:0 };
     P.qb = G.ents.find(e => e.team === off && e.role === 'QB'); P.rb = G.ents.find(e => e.team === off && e.role === 'RB');
     const E = G.ents, rec = r => E.find(e => e.team === off && e.slot === r), wr1 = rec('WR1'), wr2 = rec('WR2'), te = rec('TE');
     /* defensive call: decided pre-snap (planAI); the owls may read you, a rewound play is remembered */
@@ -600,7 +600,7 @@ const FB = (() => {
   function tackled(by, c){
     if(G.R.fumble && Math.random() < G.R.fumble && !G.play.pat){
       const near = G.play.ents.filter(e => e.role !== 'OL' && D(e, c) < 3.2); const wts = near.map(e => e.team === c.team ? 1 : 1.6); let r = Math.random()*wts.reduce((a, b) => a + b, 0), rec = near[0];
-      near.forEach((e, i) => { r -= wts[i]; if(r <= 0 && rec === near[0] && i >= 0) rec = e; });
+      for(let i = 0; i < near.length; i++){ r -= wts[i]; if(r <= 0){ rec = near[i]; break; } }
       if(rec && rec.team !== c.team){ G.stats.turn += c.team === 0 ? 1 : 0; popAt(c.x, c.y + 2, 'BUTTERFINGERS!', '#ff9a4a'); Snd.play('big'); shake(12); return endPlay({ type:'fumble', x:c.x, y:c.y, recover:rec }); }
       popAt(c.x, c.y + 2, 'FUMBLE... RECOVERED!', '#ffd23a');
     }
@@ -739,7 +739,8 @@ const FB = (() => {
   /* ================= results ================= */
   function endPlay(r){
     const P = G.play; if(P.over) return; P.over = true; P.result = r; G.joy = null; G.phase = 'post';
-    const d = P.d, off = P.off, startLos = G.los;
+    /* an interception flips P.off mid-play: everything below means the offense at the snap (Rewind, Biff, Gerald, the log) */
+    const d = P.d, off = P.startOff ?? P.off, startLos = G.los;
     let gain = 0, text = '', col = '#fff', sub = '';
     const clockRun = r.type === 'inc' ? 1.5 : r.type === 'oob' ? 1 : 3;
     G.qt -= clockRun; G.canRewind = false;
@@ -1016,7 +1017,7 @@ const FB = (() => {
   function updHUD(){
     if(!$('#sc0')) return; $('#sc0').textContent = G.score[0]; $('#sc1').textContent = G.score[1];
     const q = G.ot ? 'OT' : 'Q' + G.q; $('#sq').innerHTML = (G.poss === 0 ? '<i class="poss"></i>' : '') + q + (G.poss === 1 ? ' <i class="poss"></i>' : '');
-    const m = Math.max(0, G.qt); $('#sclock').textContent = Math.floor(m/60) + ':' + String(Math.ceil(m) % 60 === 60 ? 0 : Math.floor(m) % 60).padStart(2, '0');
+    const sec = Math.ceil(Math.max(0, G.qt)); $('#sclock').textContent = Math.floor(sec/60) + ':' + String(sec % 60).padStart(2, '0');
     const dn = ['1st','2nd','3rd','4th'][G.down-1]; $('#dd').innerHTML = G.pat ? 'EXTRA POINT' : G.pat2 ? '2-POINT TRY' : `${G.poss === 0 ? 'YOUR BALL' : G.rv.team.toUpperCase() + ' BALL'} · ${dn} & ${G.goalToGo ? 'Goal' : G.toGo} · ${spotLabel()}`;
   }
   function updChips(){
